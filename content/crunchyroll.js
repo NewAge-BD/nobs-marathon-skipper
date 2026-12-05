@@ -14,6 +14,7 @@
     'button:is([aria-label="Nächste Folge" i], [aria-label="Next Episode" i])'];
   const VILOS_NEXT = ['[data-testid="vilos-next_episode_button"]', '#nextEpisodeControl'];
   const VILOS_ROOT = '#vilos, [data-testid="rootContainer"]';
+  const NATIVE_SKIP = '[data-testid="skipButton"], [data-testid="skip-button"]';
   const NATIVE_SKIP_TYPES = new Set(['intro', 'recap', 'credits', 'preview']);
   const WATCH_LAYOUT = '.erc-watch-episode-layout';
   const NEXT_CARD = '.erc-watch-more-episodes .prev-next-episodes > [data-t="next-episode"].erc-prev-next-episode';
@@ -77,10 +78,18 @@
   const directPlayerRoot = (video) =>
     video.closest('.video-player-wrapper') || video.closest('.player-container, .bitmovinplayer-container');
 
+  const vilosPlayerRoot = (video) => video.closest('#vilosRoot') || video.closest(VILOS_ROOT);
+
+  const activeVideo = (findRoot) => {
+    const fullscreen = document.fullscreenElement;
+    const { contains, rect } = MS.playerGeometry;
+    const videos = [...document.querySelectorAll('video')].filter((video) =>
+      video.readyState > 0 && findRoot(video) && (!fullscreen || contains(fullscreen, video)) && rect(video));
+    return videos.length === 1 ? videos[0] : null;
+  };
+
   const clickVerifiedNext = (video, nextEpisodeId, stillCurrent, vilos = false, onRequest) => {
-    const root = vilos
-      ? video.closest(VILOS_ROOT)
-      : directPlayerRoot(video);
+    const root = vilos ? vilosPlayerRoot(video) : directPlayerRoot(video);
     if (!root || !stillCurrent()) return false;
     return MS.clickNativeNext(video, {
       selectors: vilos ? VILOS_NEXT : NATIVE_NEXT,
@@ -235,18 +244,18 @@
       NATIVE_SKIP_TYPES.has(range?.type) && Number.isFinite(range.start) && Number.isFinite(range.end) &&
       range.start >= 0 && range.end > range.start) : [], () => []);
 
-  const vilosSkipControls = (video) => {
-    const root = video.closest(VILOS_ROOT);
-    if (!root || markerClock(video).ad) return [];
-    return [...root.querySelectorAll('[data-testid="skipButton"]')].flatMap((container) => {
+  const nativeSkipControls = (video, root) => {
+    if (!video || !root || markerClock(video).ad) return [];
+    return [...root.querySelectorAll(NATIVE_SKIP)].flatMap((container) => {
       const clickable = 'button, [role="button"]';
       const elements = container.matches(clickable) ? [container] : [...container.querySelectorAll(clickable)];
       if (elements.length !== 1) return [];
       const [el] = elements;
+      if (!MS.playerGeometry.rect(el) || el.closest(':disabled, [disabled], [aria-disabled="true" i], [inert]')) return [];
       const types = new Set([el.getAttribute('aria-label'), container.querySelector('[data-testid="skipIntroText"]')?.textContent,
         el.textContent].map((label) => MS.classify(label) || (/abertura/i.test(label || '') ? 'intro' : null))
         .filter((type) => NATIVE_SKIP_TYPES.has(type)));
-      return types.size === 1 ? [{ el, type: types.values().next().value }] : [];
+      return types.size === 1 ? [{ el, type: types.values().next().value, video }] : [];
     });
   };
 
@@ -271,7 +280,8 @@
     const watch = location.pathname;
     const pressedAt = performance.now();
     // Über den Zeitleisten-Slider springen, damit der Player-Zustand konsistent bleibt …
-    const slider = document.querySelector(MODERN_TIMELINE);
+    const scope = directPlayerRoot(video) || vilosPlayerRoot(video);
+    const slider = scope?.querySelector(MODERN_TIMELINE);
     if (!slider) {
       video.currentTime = target;
       return;
@@ -301,25 +311,66 @@
   };
   const markerSeek = (video, time) => seek(video, time, true);
 
+  function skipTimedSegment(video, ranges, done, stillCurrent = () => true, noteSkip = MS.noteSkip) {
+    if (!video || video.paused || video.seeking || video.ended || !Number.isFinite(video.duration) ||
+        !ranges.length || !stillCurrent() || markerClock(video).ad) return;
+    const time = video.currentTime;
+    const delay = MS.delayMs() / 1000;
+    for (const { type, start, end } of ranges) {
+      const target = Math.min(end, video.duration - 0.5);
+      if (done.has(type) || time < start + delay || time >= Math.min(end - 1, target) ||
+          !MS.canRunNativeSkip('crunchyroll', type, video) || MS.nativeSkipPending?.(type)) continue;
+      done.add(type);
+      const undoable = noteSkip(type, time);
+      const confirm = MS.observeAutoSkip?.(type, { video, target });
+      seek(video, target, false, stillCurrent);
+      confirm?.();
+      MS.record(type, { undoable });
+      break;
+    }
+  }
+
   const watchFrame = () => {
     let token = null;
     let identity = null;
     let segments = [];
+    let intros = [];
     let epoch = 0;
+    let frameActive = false;
     let confirmedMedia = null;
+    const done = new Set();
     const generation = new WeakMap();
     const requests = new Map();
     const send = (kind, fields) => window.parent.postMessage({ source: FRAME, kind, ...fields }, ORIGIN);
     const sameMedia = (video) => confirmedMedia?.video === video && confirmedMedia.src === video.currentSrc &&
+      confirmedMedia.srcObject === video.srcObject &&
       confirmedMedia.generation === generation.get(video);
     const episodeToken = (video) => {
-      if (!identity || !video?.isConnected || !video.readyState) return null;
+      if (!token || !frameActive || !video?.isConnected || !video.readyState || !vilosPlayerRoot(video) ||
+          !MS.playerGeometry.rect(video)) return null;
       // Ein Medienwechsel allein bestätigt keine neue Folge. Die alte Zuordnung bleibt
       // als Vergleich erhalten, bis der Eltern-Tab und das neue Medium übereinstimmen.
       if (confirmedMedia?.epoch === epoch) return sameMedia(video) ? token : null;
       return sameMedia(video) || markerClock(video).ad ? null : token;
     };
     const boundToken = (video) => confirmedMedia?.epoch === epoch && sameMedia(video) ? episodeToken(video) : null;
+    const currentVideo = () => {
+      const video = activeVideo(vilosPlayerRoot);
+      return video && boundToken(video) && !markerClock(video).ad ? video : null;
+    };
+    const currentProgram = (video) => {
+      const media = confirmedMedia;
+      return () => confirmedMedia === media && video === currentVideo();
+    };
+    const noteVilosSkip = (video, type, time, stillCurrent) => {
+      MS.noteMarkerSkip(() => {
+        if (!stillCurrent()) return false;
+        done.add(type);
+        seek(video, time, true, stillCurrent);
+        return true;
+      });
+      return true;
+    };
 
     document.addEventListener('loadedmetadata', (event) => {
       const video = event.target;
@@ -335,12 +386,19 @@
       }
       if (data.kind !== 'identity' || (data.episodeId !== null &&
           (typeof data.episodeId !== 'string' || !ID.test(data.episodeId)))) return;
+      frameActive = data.active === true;
       if (token !== data.episodeId) {
         epoch++;
         token = data.episodeId;
         segments = [];
+        intros = [];
+        done.clear();
         const requestEpoch = epoch;
-        if (token) readSegments(token).then((result) => { if (epoch === requestEpoch) segments = result; });
+        if (token) readSegments(token).then((result) => {
+          if (epoch !== requestEpoch) return;
+          segments = result;
+          intros = result.filter(({ type }) => type === 'intro');
+        });
       }
       const found = data.identity;
       identity = found?.episodeId === token && typeof found.seriesId === 'string' && ID.test(found.seriesId) &&
@@ -357,11 +415,15 @@
       identify: (video) => {
         if (!episodeToken(video)) return null;
         if (confirmedMedia?.epoch !== epoch) {
-          confirmedMedia = { video, src: video.currentSrc, generation: generation.get(video), epoch };
+          confirmedMedia = { video, src: video.currentSrc, srcObject: video.srcObject, generation: generation.get(video), epoch };
         }
         return identity;
       },
       clock: markerClock,
+      nativeIntroScope: (control) => {
+        const video = currentVideo();
+        return video && vilosPlayerRoot(video).contains(control) ? { key: token, video } : null;
+      },
       seek: (video, time) => {
         const currentEpoch = epoch;
         const stillCurrent = () => currentEpoch === epoch && !!boundToken(video) && !markerClock(video).ad;
@@ -387,7 +449,25 @@
         return !!nextEpisodeId && clickVerifiedNext(video, nextEpisodeId, current, true, onRequest);
       },
     }, seek, false);
-    MS.watchNativeSkipControls?.((video = confirmedMedia?.video) => boundToken(video) ? vilosSkipControls(video) : []);
+    const readControls = () => {
+      const video = currentVideo();
+      return video ? nativeSkipControls(video, vilosPlayerRoot(video)) : [];
+    };
+    MS.watchButtons('crunchyroll', () => done.has('intro') ? [] : readControls()
+      .filter(({ type }) => type === 'intro')
+      .map((candidate) => {
+        const { video, type } = candidate;
+        const stillCurrent = currentProgram(video);
+        return { ...candidate, noteSkip: () => noteVilosSkip(video, type, video.currentTime, stillCurrent) };
+      }));
+    MS.watchNativeSkipControls(() => readControls().filter(({ type }) => type !== 'intro' || done.has(type)));
+    MS.ready.then(() => setInterval(() => {
+      const video = currentVideo();
+      if (!video || done.has('intro')) return;
+      const stillCurrent = currentProgram(video);
+      const ranges = intros.filter(({ end }) => end <= video.duration);
+      skipTimedSegment(video, ranges, done, stillCurrent, (type, time) => noteVilosSkip(video, type, time, stillCurrent));
+    }, 500));
     send('identity-request');
   };
 
@@ -401,21 +481,29 @@
     .filter((frame) => new URL(frame.src).pathname === VILOS_PATH && frame.contentWindow);
   let latestContext = { episodeId: undefined, identity: null };
   let readingIdentity = false;
-  const postContext = (target) => target.postMessage({ source: FRAME, kind: 'identity', ...latestContext }, VILOS_ORIGIN);
+  const postContext = (frames) => {
+    const { contains, rect } = MS.playerGeometry;
+    const fullscreen = document.fullscreenElement;
+    const visible = frames.filter((frame) => (!fullscreen || contains(fullscreen, frame)) && rect(frame));
+    for (const frame of frames) {
+      const active = visible.length === 1 && visible[0] === frame;
+      frame.contentWindow.postMessage({ source: FRAME, kind: 'identity', ...latestContext, active }, VILOS_ORIGIN);
+    }
+  };
   const updateContext = async () => {
     const frames = ownFrames();
     if (!frames.length) return;
     const episodeId = watchId();
     if (latestContext.episodeId !== episodeId) latestContext = { episodeId, identity: null };
     else if (latestContext.identity) latestContext.identity = withNextHint(latestContext.identity);
-    for (const frame of frames) postContext(frame.contentWindow);
+    postContext(frames);
     if (!episodeId || latestContext.identity || readingIdentity) return;
     readingIdentity = true;
     try {
       const identity = await identify();
       if (latestContext.episodeId !== episodeId || watchId() !== episodeId || !identity) return;
       latestContext = { episodeId, identity };
-      for (const frame of ownFrames()) postContext(frame.contentWindow);
+      postContext(ownFrames());
     } finally { readingIdentity = false; }
   };
 
@@ -437,11 +525,8 @@
   // 1) Crunchyrolls eigener Skip-Button (wird nur bei manchen Folgen eingeblendet).
   MS.watchButtons('crunchyroll', () => {
     if (!isPlayer()) return [];
-    const out = [];
-    document
-      .querySelectorAll('[data-testid="skipButton"], [data-testid="skip-button"]')
-      .forEach((el) => out.push({ el, type: MS.classify(el.textContent) || 'intro' }));
-    return out;
+    const video = activeVideo(directPlayerRoot);
+    return video ? nativeSkipControls(video, directPlayerRoot(video)) : [];
   });
 
   // 2) Zeitmarken aus Crunchyrolls skip-events-JSON – greift auch, wenn kein Button erscheint.
@@ -459,28 +544,8 @@
     }
     if (!segments.length) return;
 
-    const videos = [...document.querySelectorAll('video')].filter((video) =>
-      video.readyState > 0 && directPlayerRoot(video) && MS.playerGeometry.rect(video));
-    if (videos.length !== 1) return;
-    const [video] = videos;
-    if (video.paused || !Number.isFinite(video.duration) || markerClock(video).ad) return;
-    const t = video.currentTime;
-    const delay = MS.delayMs() / 1000;
-
-    for (const seg of segments) {
-      if (done.has(seg.type) || !MS.canRunNativeSkip('crunchyroll', seg.type) || MS.nativeSkipPending?.()) continue;
-      const target = Math.min(seg.end, video.duration - 0.5);
-      if (t >= seg.start + delay && t < Math.min(seg.end - 1, target)) {
-        // Pro Folge nur einmal – wer zurückspult, kann das Segment ansehen.
-        done.add(seg.type);
-        MS.noteSkip(seg.type, t);
-        const confirm = MS.observeAutoSkip?.(seg.type, { video, target });
-        seek(video, target);
-        confirm?.();
-        MS.record(seg.type, { undoable: true });
-        break;
-      }
-    }
+    const video = activeVideo(directPlayerRoot);
+    skipTimedSegment(video, segments, done, () => watchId() === id);
   };
 
   // Folgenwechsel ohne Adressänderung (z. B. per Autoplay): erneut überspringen erlauben.
@@ -496,6 +561,11 @@
       identify,
       clock: markerClock,
       seek: markerSeek,
+      nativeIntroScope: (control) => {
+        const key = watchId();
+        const video = key && activeVideo(directPlayerRoot);
+        return video && directPlayerRoot(video).contains(control) ? { key, video } : null;
+      },
       knownSegments: () => watchId() === episodeId ? segments : [],
       next: async (identity, video, stillCurrent = () => true, onRequest) => {
         const current = () => identity.episodeId === watchId() && stillCurrent();

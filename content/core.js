@@ -400,8 +400,8 @@
         entry.clickedAt = now;
         MS.log('klicke:', describe(clickTarget(el)));
         // Position vor dem Klick merken, damit "Rückgängig" zurückspringen kann.
-        const undoable =
-          type !== 'stillWatching' && MS.noteSkip(type, MS.findVideo(deepMode)?.currentTime);
+        const undoable = type !== 'stillWatching' &&
+          (candidate.noteSkip?.() ?? MS.noteSkip(type, (candidate.video || MS.findVideo(deepMode))?.currentTime));
         clickSkip(candidate);
         MS.record(type, { undoable });
       }

@@ -109,7 +109,7 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
 async function updateBadge() {
   let enabled = false;
   if (await hasPlayerDataConsent()) ({ enabled } = await chrome.storage.local.get({ enabled: MS_DEFAULTS.enabled }));
-  await chrome.action.setBadgeText({ text: enabled ? '' : 'AUS' });
+  await chrome.action.setBadgeText({ text: enabled ? '' : MS_TEXT('badge_off') });
   await chrome.action.setBadgeBackgroundColor({ color: '#6b7280' });
 }
 

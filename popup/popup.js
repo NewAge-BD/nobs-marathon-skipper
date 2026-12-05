@@ -1,3 +1,14 @@
+document.documentElement.lang = chrome.i18n.getUILanguage().toLowerCase().startsWith('de') ? 'de' : 'en';
+for (const node of document.querySelectorAll('[data-i18n]')) {
+  node.textContent = MS_TEXT(node.dataset.i18n);
+}
+for (const node of document.querySelectorAll('[data-i18n-title]')) {
+  node.title = MS_TEXT(node.dataset.i18nTitle);
+}
+for (const node of document.querySelectorAll('[data-i18n-label]')) {
+  node.setAttribute('aria-label', MS_TEXT(node.dataset.i18nLabel));
+}
+
 for (const select of document.querySelectorAll('select[data-actions]')) {
   for (const [value, label] of Object.entries(MS_KEY_ACTIONS)) select.add(new Option(label, value));
 }
@@ -8,17 +19,13 @@ const inputs = [...document.querySelectorAll('[data-key]')];
 const options = document.getElementById('options');
 const statsEl = document.getElementById('stats');
 
-const STAT_LABELS = {
-  intro: 'Intros',
-  recap: 'Rückblicke',
-  credits: 'Abspanne',
-  preview: 'Vorschauen',
-  stillWatching: 'Nachfragen',
-};
-
 function renderStats(stats = {}) {
-  const parts = MS_STAT_KEYS.filter((k) => stats[k]).map((k) => `${stats[k]} ${STAT_LABELS[k]}`);
-  statsEl.textContent = parts.length ? `Übersprungen: ${parts.join(', ')}` : 'Noch nichts übersprungen';
+  const parts = MS_STAT_KEYS.filter((key) => stats[key]).map((key) => {
+    const count = stats[key];
+    const label = MS_TEXT(`popup_stat_${key.toLowerCase()}${count === 1 ? '_one' : ''}`);
+    return `${count} ${label}`;
+  });
+  statsEl.textContent = parts.length ? MS_TEXT('popup_stats_summary', parts.join(', ')) : MS_TEXT('popup_stats_empty');
 }
 
 function updateSettings() {
@@ -55,7 +62,7 @@ async function updateStats() {
   const result = await chrome.runtime.sendMessage({ type: 'msGetSkipStats' }).catch(() => null);
   if (request !== statsRequest) return;
   if (!result?.ok) {
-    statsEl.textContent = 'Skip-Zähler nicht verfügbar';
+    statsEl.textContent = MS_TEXT('popup_stats_unavailable');
     return;
   }
   statsStorageKey = result.storageKey;
@@ -81,28 +88,11 @@ const PROVIDER_NAMES = {
   netflix: 'Netflix', prime: 'Prime Video', disney: 'Disney+', crunchyroll: 'Crunchyroll',
 };
 
-const MARKER_STATUS_LABELS = {
-  ready: ['Marker bereit', 'Setze oder bearbeite IN und OUT am Player.'],
-  'unsupported-tab': ['Kein unterstützter Streaming-Tab', 'Öffne eine Folge bei Netflix, Prime Video, Disney+ oder Crunchyroll.'],
-  'no-response': ['Playerstatus ausstehend', 'Lade den Streaming-Tab neu, falls der Status ausbleibt.'],
-  'stale-tab': ['Playerstatus ausstehend', 'Der aktive Tab wird erneut geprüft.'],
-  'no-player': ['Kein aktiver Player', 'Öffne eine Serienfolge.'],
-  'no-timeline': ['Zeitleiste nicht sichtbar', 'Blende die Playersteuerung ein.'],
-  'identity-pending': ['Folge wird zugeordnet', 'Warte, bis die Staffel erkannt wurde.'],
-  'identity-unknown': ['Folge nicht eindeutig erkannt', 'Öffne die Folge über ihre Serien- oder Staffelseite.'],
-  ad: ['Werbung läuft', 'Marker stehen nach der Werbung wieder bereit.'],
-  'in-only': ['IN bereit', 'Beginnt die Wiedergabe vor IN, springt der Player zur Marke.'],
-  'out-only': ['OUT bereit', 'Bei OUT verwendet der Player seine Funktion „Nächste Folge“.'],
-  'markers-incomplete': ['Keine Marker gesetzt', 'Setze IN für den Startsprung oder OUT für den Folgenwechsel.'],
-  'markers-invalid': ['Marker passen nicht zur Folge', 'Setze die Marken innerhalb der Zeitleiste. Falls du IN nutzt, setze es vor OUT.'],
-  'auto-disabled': ['Markerautomatik aus', 'Prüfe Auto-Skip und die Intro-/Abspann-Schalter des Dienstes.'],
-  'auto-intro-disabled': ['IN-Automatik aus', 'Aktiviere Intro für diesen Dienst, um automatisch zu IN zu springen.'],
-  'auto-out-disabled': ['OUT-Automatik aus', 'Aktiviere Abspann für diesen Dienst, um bei OUT weiterzuschalten.'],
-  'out-no-next': ['Bei OUT pausiert', 'Wähle die nächste Folge im Player.'],
-  'out-next-failed': ['Bei OUT pausiert', 'Der Folgenwechsel ist ausgeblieben. Wähle die nächste Folge im Player.'],
-  'clock-unavailable': ['Wiedergabezeit fehlt', 'Warte, bis der Player die Folge geladen hat.'],
-  'storage-unavailable': ['Marker konnten nicht geladen werden', 'Lade den Streaming-Tab neu und öffne das Popup erneut.'],
-};
+const MARKER_REASONS = new Set([
+  'ready', 'unsupported-tab', 'no-response', 'stale-tab', 'no-player', 'no-timeline', 'identity-pending', 'identity-unknown',
+  'ad', 'in-only', 'out-only', 'markers-incomplete', 'markers-invalid', 'auto-disabled', 'auto-intro-disabled',
+  'auto-out-disabled', 'out-no-next', 'out-next-failed', 'clock-unavailable', 'storage-unavailable',
+]);
 
 const MARKER_ACTIONS = new Set([
   'set-in', 'set-out', 'remove-in', 'remove-out', 'save-failed',
@@ -120,15 +110,16 @@ let currentDiagnostic = null;
 
 function renderMarkerDiagnostic(result) {
   const provider = Object.hasOwn(PROVIDER_NAMES, result?.service) ? result.service : null;
-  const reason = Object.hasOwn(MARKER_STATUS_LABELS, result?.reason) ? result.reason : 'no-response';
+  const reason = MARKER_REASONS.has(result?.reason) ? result.reason : 'no-response';
   const status = MARKER_STATES.has(result?.status) ? result.status : 'unavailable';
-  const [title, hint] = MARKER_STATUS_LABELS[reason];
+  const messagePrefix = `popup_status_${reason.replaceAll('-', '_')}`;
+  const title = MS_TEXT(`${messagePrefix}_title`);
   markerStatus.dataset.service = provider || '';
   markerStatus.dataset.status = status;
   markerStatus.dataset.reason = reason;
   markerStatus.dataset.frame = ['top', 'vilos'].includes(result?.frame) ? result.frame : 'none';
   markerTitle.textContent = provider ? `${PROVIDER_NAMES[provider]} · ${title}` : title;
-  markerHint.textContent = hint;
+  markerHint.textContent = MS_TEXT(`${messagePrefix}_hint`);
   const nextDiagnostic = {
     addonVersion: chrome.runtime.getManifest().version,
     service: provider,
@@ -151,8 +142,8 @@ function clearMarkerDiagnostic() {
   delete markerStatus.dataset.service;
   delete markerStatus.dataset.reason;
   delete markerStatus.dataset.frame;
-  markerTitle.textContent = 'Player wird geprüft …';
-  markerHint.textContent = 'Der Status bezieht sich auf den aktiven Tab.';
+  markerTitle.textContent = MS_TEXT('popup_checking_player');
+  markerHint.textContent = MS_TEXT('popup_active_tab_hint');
 }
 
 async function refreshMarkerDiagnostic(reset = false) {
@@ -182,9 +173,9 @@ copyDiagnostic.addEventListener('click', async () => {
   let message;
   try {
     await navigator.clipboard.writeText(JSON.stringify(snapshot, null, 2));
-    message = 'Diagnose kopiert.';
+    message = MS_TEXT('popup_diagnostic_copied');
   } catch {
-    message = 'Diagnose konnte nicht kopiert werden.';
+    message = MS_TEXT('popup_diagnostic_copy_failed');
   }
   if (currentDiagnostic !== snapshot) return;
   copyFeedback.textContent = message;
@@ -232,7 +223,7 @@ async function checkPlayerConsent(grant = false) {
   privacyConsent.hidden = false;
   acceptPlayerData.disabled = false;
   if (status !== 'required') {
-    consentFeedback.textContent = 'Die Aktivierung konnte nicht abgeschlossen werden. Versuche es erneut.';
+    consentFeedback.textContent = MS_TEXT('popup_activation_failed');
     consentFeedback.hidden = false;
   }
 }

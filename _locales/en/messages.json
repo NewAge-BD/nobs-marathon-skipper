@@ -1,0 +1,520 @@
+{
+  "extension_description": {
+    "message": "Automatically skips intros, recaps and credits on Netflix, Prime Video, Disney+ and Crunchyroll."
+  },
+  "command_toggle": {
+    "message": "Toggle NoBS Marathon Skipper"
+  },
+  "command_next_episode": {
+    "message": "Go to the next episode"
+  },
+  "command_undo_skip": {
+    "message": "Undo the last skip"
+  },
+  "command_media_previous": {
+    "message": "Previous Track key (configured in the popup)"
+  },
+  "command_media_play": {
+    "message": "Play/Pause key (configured in the popup)"
+  },
+  "command_media_next": {
+    "message": "Next Track key (configured in the popup)"
+  },
+  "badge_off": {
+    "message": "OFF"
+  },
+  "action_none": {
+    "message": "Do nothing"
+  },
+  "action_default": {
+    "message": "Streaming service default"
+  },
+  "action_play_pause": {
+    "message": "Play/Pause"
+  },
+  "action_skip": {
+    "message": "Skip segment"
+  },
+  "action_next": {
+    "message": "Next episode"
+  },
+  "action_undo": {
+    "message": "Undo skip"
+  },
+  "action_forward_short": {
+    "message": "Seek forward (short)"
+  },
+  "action_forward_long": {
+    "message": "Seek forward (long)"
+  },
+  "action_back_short": {
+    "message": "Seek back (short)"
+  },
+  "action_back_long": {
+    "message": "Seek back (long)"
+  },
+  "action_toggle": {
+    "message": "Toggle auto-skip"
+  },
+  "player_language": {
+    "message": "en"
+  },
+  "player_type_intro": {
+    "message": "Intro"
+  },
+  "player_type_recap": {
+    "message": "Recap"
+  },
+  "player_type_credits": {
+    "message": "Credits"
+  },
+  "player_type_preview": {
+    "message": "Preview"
+  },
+  "player_type_still_watching": {
+    "message": "Still watching?"
+  },
+  "player_type_marker_in": {
+    "message": "IN jump"
+  },
+  "player_type_marker_out": {
+    "message": "OUT jump"
+  },
+  "player_toast_intro": {
+    "message": "Skipped intro"
+  },
+  "player_toast_recap": {
+    "message": "Skipped recap"
+  },
+  "player_toast_credits": {
+    "message": "Skipped credits"
+  },
+  "player_toast_preview": {
+    "message": "Skipped preview"
+  },
+  "player_toast_still_watching": {
+    "message": "Playback continued"
+  },
+  "player_toast_next": {
+    "message": "Next episode"
+  },
+  "player_toast_section": {
+    "message": "Skipped segment"
+  },
+  "player_toast_forward": {
+    "message": "Skipped forward"
+  },
+  "player_toast_back": {
+    "message": "Skipped back"
+  },
+  "player_toast_auto_on": {
+    "message": "Auto-skip on"
+  },
+  "player_toast_auto_off": {
+    "message": "Auto-skip off"
+  },
+  "player_toast_undone": {
+    "message": "Jumped back"
+  },
+  "player_toast_undo_none": {
+    "message": "Nothing to undo"
+  },
+  "player_toast_marker_in": {
+    "message": "Jumped to the IN marker"
+  },
+  "player_toast_skipped": {
+    "message": "Skipped"
+  },
+  "player_undo": {
+    "message": "Undo"
+  },
+  "player_undo_marker_title": {
+    "message": "Jump back to before the IN marker (Alt+Shift+Z)"
+  },
+  "player_undo_title": {
+    "message": "Jump back and turn off this kind of skip for the episode (Alt+Shift+Z)"
+  },
+  "player_undo_applied": {
+    "message": "Jumped back. $SECTION$ is off for this episode.",
+    "placeholders": {
+      "section": {
+        "content": "$1",
+        "example": "Intro"
+      }
+    }
+  },
+  "player_undo_failed": {
+    "message": "Couldn't jump back. $SECTION$ is off for this episode.",
+    "placeholders": {
+      "section": {
+        "content": "$1",
+        "example": "Intro"
+      }
+    }
+  },
+  "player_undo_unavailable": {
+    "message": "$SECTION$ is off for this episode. The jump can't be undone now.",
+    "placeholders": {
+      "section": {
+        "content": "$1",
+        "example": "Intro"
+      }
+    }
+  },
+  "player_forward_90": {
+    "message": "Skip forward 90 seconds"
+  },
+  "player_markers": {
+    "message": "Markers"
+  },
+  "player_season_markers": {
+    "message": "Season markers"
+  },
+  "player_close_markers": {
+    "message": "Close marker menu"
+  },
+  "player_choose_marker_position": {
+    "message": "Choose where to set $MARK$ on the timeline, or use the current position.",
+    "placeholders": {
+      "mark": {
+        "content": "$1",
+        "example": "IN"
+      }
+    }
+  },
+  "player_set_in": {
+    "message": "Set IN"
+  },
+  "player_set_out": {
+    "message": "Set OUT"
+  },
+  "player_clear_in": {
+    "message": "Clear IN"
+  },
+  "player_clear_out": {
+    "message": "Clear OUT"
+  },
+  "player_use_current_position": {
+    "message": "Use current position"
+  },
+  "player_skip_range": {
+    "message": "$SECTION$ $START$ to $END$",
+    "placeholders": {
+      "section": {
+        "content": "$1",
+        "example": "Intro"
+      },
+      "start": {
+        "content": "$2",
+        "example": "0:23"
+      },
+      "end": {
+        "content": "$3",
+        "example": "1:40"
+      }
+    }
+  },
+  "player_invalid_marker_order": {
+    "message": "IN must come before OUT."
+  },
+  "player_marker_save_failed": {
+    "message": "Couldn't save the marker."
+  },
+  "popup_toggle_title": {
+    "message": "Toggle auto-skip (Alt+Shift+S)"
+  },
+  "popup_toggle_label": {
+    "message": "Auto-skip"
+  },
+  "popup_enable_controls": {
+    "message": "Enable playback controls"
+  },
+  "popup_privacy_data": {
+    "message": "For auto-skip, media keys, and markers, NoBS Marathon Skipper reads the page address, player data such as the playback position, and series, season, and episode IDs on Netflix, Prime Video, Disney+, and Crunchyroll."
+  },
+  "popup_privacy_storage": {
+    "message": "Settings, markers, confirmed skip ranges, and skip counts stay in your browser profile. The extension requests the catalog data and skip times it needs from the streaming service. It can use the current browser session for Netflix and Crunchyroll."
+  },
+  "popup_privacy_reload": {
+    "message": "Reload any open streaming tabs after enabling playback controls."
+  },
+  "popup_accept": {
+    "message": "Agree and enable"
+  },
+  "popup_granted_reload": {
+    "message": "Enabled. Reload any open streaming tabs."
+  },
+  "popup_marker_status": {
+    "message": "Marker status"
+  },
+  "popup_checking_player": {
+    "message": "Checking player …"
+  },
+  "popup_copy_diagnostic": {
+    "message": "Copy diagnostics"
+  },
+  "popup_active_tab_hint": {
+    "message": "The status applies to the active tab."
+  },
+  "popup_intro": {
+    "message": "Intro"
+  },
+  "popup_recap": {
+    "message": "Recap"
+  },
+  "popup_credits_next": {
+    "message": "End credits → Next episode"
+  },
+  "popup_credits": {
+    "message": "End credits"
+  },
+  "popup_preview": {
+    "message": "Preview"
+  },
+  "popup_confirm_watching": {
+    "message": "Confirm “Are you still watching?”"
+  },
+  "popup_media_keys": {
+    "message": "Media keys"
+  },
+  "popup_capture_media_keys": {
+    "message": "Handle keyboard media keys"
+  },
+  "popup_press_once": {
+    "message": "Press once"
+  },
+  "popup_press_twice": {
+    "message": "Press twice"
+  },
+  "popup_previous_key": {
+    "message": "⏮ Previous"
+  },
+  "popup_previous_once": {
+    "message": "Previous key, single press"
+  },
+  "popup_previous_twice": {
+    "message": "Previous key, double press"
+  },
+  "popup_play_key": {
+    "message": "⏯ Play/Pause"
+  },
+  "popup_play_once": {
+    "message": "Play/Pause key, single press"
+  },
+  "popup_play_twice": {
+    "message": "Play/Pause key, double press"
+  },
+  "popup_next_key": {
+    "message": "⏭ Next"
+  },
+  "popup_next_once": {
+    "message": "Next key, single press"
+  },
+  "popup_next_twice": {
+    "message": "Next key, double press"
+  },
+  "popup_seek_distances": {
+    "message": "Short / long seek"
+  },
+  "popup_short_seek_seconds": {
+    "message": "Short seek in seconds"
+  },
+  "popup_long_seek_seconds": {
+    "message": "Long seek in seconds"
+  },
+  "popup_double_press_window": {
+    "message": "Double-press window"
+  },
+  "popup_general": {
+    "message": "General"
+  },
+  "popup_delay": {
+    "message": "Delay"
+  },
+  "popup_show_notice": {
+    "message": "Show skip notification"
+  },
+  "popup_debug_log": {
+    "message": "Debug log (tab console, F12)"
+  },
+  "popup_shortcuts_hint": {
+    "message": "Alt+Shift+S toggles auto-skip · Alt+Shift+N opens the next episode · Alt+Shift+Z undoes a skip and disables that skip type for the current episode."
+  },
+  "popup_stats_empty": {
+    "message": "Nothing skipped yet"
+  },
+  "popup_reset": {
+    "message": "Reset"
+  },
+  "popup_stats_unavailable": {
+    "message": "Skip counts unavailable"
+  },
+  "popup_stats_summary": {
+    "message": "Skipped: $SECTIONS$",
+    "placeholders": {
+      "sections": {
+        "content": "$1",
+        "example": "3 intros, 2 recaps"
+      }
+    }
+  },
+  "popup_stat_intro": {
+    "message": "intros"
+  },
+  "popup_stat_intro_one": {
+    "message": "intro"
+  },
+  "popup_stat_recap": {
+    "message": "recaps"
+  },
+  "popup_stat_recap_one": {
+    "message": "recap"
+  },
+  "popup_stat_credits": {
+    "message": "end credit sequences"
+  },
+  "popup_stat_credits_one": {
+    "message": "end credit sequence"
+  },
+  "popup_stat_preview": {
+    "message": "previews"
+  },
+  "popup_stat_preview_one": {
+    "message": "preview"
+  },
+  "popup_stat_stillwatching": {
+    "message": "still-watching prompts"
+  },
+  "popup_stat_stillwatching_one": {
+    "message": "still-watching prompt"
+  },
+  "popup_diagnostic_copied": {
+    "message": "Diagnostics copied."
+  },
+  "popup_diagnostic_copy_failed": {
+    "message": "Could not copy diagnostics."
+  },
+  "popup_activation_failed": {
+    "message": "Could not enable playback controls. Try again."
+  },
+  "popup_status_ready_title": {
+    "message": "Markers ready"
+  },
+  "popup_status_ready_hint": {
+    "message": "Set or edit IN and OUT in the player."
+  },
+  "popup_status_unsupported_tab_title": {
+    "message": "No supported streaming tab"
+  },
+  "popup_status_unsupported_tab_hint": {
+    "message": "Open an episode on Netflix, Prime Video, Disney+, or Crunchyroll."
+  },
+  "popup_status_no_response_title": {
+    "message": "Waiting for player status"
+  },
+  "popup_status_no_response_hint": {
+    "message": "Reload the streaming tab if the status does not appear."
+  },
+  "popup_status_stale_tab_title": {
+    "message": "Waiting for player status"
+  },
+  "popup_status_stale_tab_hint": {
+    "message": "Checking the active tab again."
+  },
+  "popup_status_no_player_title": {
+    "message": "No active player"
+  },
+  "popup_status_no_player_hint": {
+    "message": "Open an episode."
+  },
+  "popup_status_no_timeline_title": {
+    "message": "Timeline hidden"
+  },
+  "popup_status_no_timeline_hint": {
+    "message": "Show the player controls."
+  },
+  "popup_status_identity_pending_title": {
+    "message": "Identifying the episode"
+  },
+  "popup_status_identity_pending_hint": {
+    "message": "Wait until the season is identified."
+  },
+  "popup_status_identity_unknown_title": {
+    "message": "Could not identify the episode"
+  },
+  "popup_status_identity_unknown_hint": {
+    "message": "Open the episode from its series or season page."
+  },
+  "popup_status_ad_title": {
+    "message": "Ad playing"
+  },
+  "popup_status_ad_hint": {
+    "message": "Markers will be available again after the ad."
+  },
+  "popup_status_in_only_title": {
+    "message": "IN ready"
+  },
+  "popup_status_in_only_hint": {
+    "message": "If playback starts before IN, the player jumps to the marker."
+  },
+  "popup_status_out_only_title": {
+    "message": "OUT ready"
+  },
+  "popup_status_out_only_hint": {
+    "message": "At OUT, the player uses its Next Episode control."
+  },
+  "popup_status_markers_incomplete_title": {
+    "message": "No markers set"
+  },
+  "popup_status_markers_incomplete_hint": {
+    "message": "Set IN to skip the start or OUT to advance to the next episode."
+  },
+  "popup_status_markers_invalid_title": {
+    "message": "Markers are outside this episode’s range"
+  },
+  "popup_status_markers_invalid_hint": {
+    "message": "Set the markers within the timeline. If you use IN, set it before OUT."
+  },
+  "popup_status_auto_disabled_title": {
+    "message": "Automatic markers off"
+  },
+  "popup_status_auto_disabled_hint": {
+    "message": "Check auto-skip and the intro and end credits switches for this service."
+  },
+  "popup_status_auto_intro_disabled_title": {
+    "message": "Automatic IN off"
+  },
+  "popup_status_auto_intro_disabled_hint": {
+    "message": "Enable Intro for this service to jump to IN automatically."
+  },
+  "popup_status_auto_out_disabled_title": {
+    "message": "Automatic OUT off"
+  },
+  "popup_status_auto_out_disabled_hint": {
+    "message": "Enable End credits for this service to advance at OUT."
+  },
+  "popup_status_out_no_next_title": {
+    "message": "Paused at OUT"
+  },
+  "popup_status_out_no_next_hint": {
+    "message": "Choose the next episode in the player."
+  },
+  "popup_status_out_next_failed_title": {
+    "message": "Paused at OUT"
+  },
+  "popup_status_out_next_failed_hint": {
+    "message": "The next episode did not play. Choose it in the player."
+  },
+  "popup_status_clock_unavailable_title": {
+    "message": "Playback position unavailable"
+  },
+  "popup_status_clock_unavailable_hint": {
+    "message": "Wait for the player to load the episode."
+  },
+  "popup_status_storage_unavailable_title": {
+    "message": "Could not load markers"
+  },
+  "popup_status_storage_unavailable_hint": {
+    "message": "Reload the streaming tab and reopen the popup."
+  }
+}

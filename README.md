@@ -1,104 +1,55 @@
 # NoBS Marathon Skipper
 
-Chromium-Erweiterung (Manifest V3, für Brave gebaut) zum automatischen Überspringen von Intros, Rückblicken und Abspann auf Netflix, Prime Video, Disney+ und Crunchyroll.
+**English** · [Deutsch](README.de.md)
 
-Quellen für die Integration der Streaming-Player:
-- [Improve-Crunchyroll](https://github.com/ThomasTavernier/Improve-Crunchyroll): Crunchyroll-Zeitmarken aus `skip-events` und Spulen über den Zeitleisten-Slider
-- [Netflix-Skipper](https://github.com/AniruddhaHumane/Netflix-Skipper): Netflix-Buttons über `data-uia`
-- [Intro-Skipper](https://github.com/mdantschenko/Intro-Skipper): Hinweise auf Disney+-Selektoren, den Netflix-Dialog „Schaust du noch?“ und die interne Netflix-Player-API
+A browser extension for Brave and other Chromium browsers. It automatically skips intros, recaps and credits on Netflix, Prime Video, Disney+ and Crunchyroll. It also adds a **+1:30** button and season-level IN and OUT markers to the player.
 
-## Installation (Brave)
+## Install
 
-Die portable ZIP gibt es unter [GitHub Releases](https://github.com/NewAge-BD/nobs-marathon-skipper/releases/latest). Entpacke sie in einen Ordner, den du behalten möchtest.
+1. Download the portable ZIP from [GitHub Releases](https://github.com/NewAge-BD/nobs-marathon-skipper/releases/latest) and unpack it to a folder you want to keep.
+2. Open `brave://extensions` in Brave or `chrome://extensions` in Chrome.
+3. Turn on **Developer mode**, select **Load unpacked** and choose the folder containing `manifest.json`.
+4. Open the extension popup, read the privacy notice and consent to enable the player features.
+5. Reload any streaming tabs that are already open. After updating the files, reload the extension first.
 
-1. `brave://extensions` öffnen
-2. Oben rechts den **Entwicklermodus** einschalten
-3. **Entpackte Erweiterung laden** klicken und diesen Ordner auswählen
-4. Das Popup öffnen, den Datenschutzhinweis lesen und **Einwilligen und aktivieren** wählen
-5. Bereits geöffnete Streaming-Tabs neu laden. Nach Änderungen am Code zuerst auf der Erweiterungskarte auf ↻ klicken.
+The extension displays German when the browser interface is set to German. It uses English for all other browser languages.
 
-Für die Weitergabe neue Versionen als portable ZIP unter `dist/NoBS-Marathon-Skipper-<Version>-portabel.zip` packen. Die ZIP enthält die Erweiterung und eine Installationsanleitung.
+## Playback controls
 
-## Lizenz
+- Open the extension popup to configure automatic skips for each service, set a delay, toggle skip notifications and view skip counts.
+- **+1:30** jumps forward 90 seconds, up to one second before the end. It also works while playback is paused or Auto-Skip is off.
+- **Alt+Shift+S** toggles Auto-Skip.
+- **Alt+Shift+N** uses the player's next-episode control. The extension can reveal hidden controls and use a verified next-episode link on Crunchyroll. If no such control or link is available, it seeks to three seconds before the end so the service's own autoplay setting can take over.
+- **Alt+Shift+Z** undoes a recent skip. For a service skip, it also disables that skip type for the current episode to prevent the same jump from repeating. Undo is also available on eligible skip notifications for seven seconds.
 
-Der öffentlich einsehbare Projektcode steht unter der [PolyForm Noncommercial License 1.0.0](LICENSE). Sie erlaubt die Nutzung, Änderung und Weitergabe nach ihren Bedingungen für nichtkommerzielle Zwecke. Übernommene Teile von Improve-Crunchyroll stehen weiterhin unter der [MIT-Lizenz](LICENSE-Improve-Crunchyroll.txt). Die [Dritthinweise](DRITTHINWEISE.txt) nennen die verwendeten Quellen.
+Set keyboard shortcuts under `brave://extensions/shortcuts` or `chrome://extensions/shortcuts`.
 
-## Bedienung
+## Season markers
 
-- Das Toolbar-Icon öffnet die Einstellungen: jede Art von Überspringen pro Dienst einzeln, eine Verzögerung, die Hinweis-Einblendung und einen Zähler.
-- **+1:30** in der Playersteuerung spult 90 Sekunden vor, höchstens bis eine Sekunde vor Videoende. Der Button funktioniert auch bei pausiertem Video.
-- `Alt+Shift+S` schaltet Auto-Skip ein oder aus. Bei ausgeschaltetem Auto-Skip zeigt das Icon „AUS“. **+1:30** bleibt verfügbar.
-- `Alt+Shift+N` nutzt „Nächste Folge“ am sichtbaren Player. Die Erweiterung versucht bei Bedarf, dessen Steuerung einzublenden. Bei Crunchyroll kann sie auch einen eindeutig zugeordneten Folgenlink verwenden. Fehlt diese Möglichkeit, spult sie bis drei Sekunden vor Schluss, damit der Dienst mit seiner Autoplay-Einstellung übernehmen kann.
-- Kurzbefehle änderst du unter `brave://extensions/shortcuts`.
+- Open **Markers** in the player, choose IN or OUT, then select a position on the timeline or use the current playback position. Press **Esc** to cancel placement. You can move or remove either marker independently.
+- **IN** marks the beginning of the main content. Playback starting before IN jumps to it when the service's intro skip is enabled.
+- **OUT** stays the same distance from the end of each episode in the season. With credits skipping enabled, playback reaching OUT starts the confirmed next episode when the player supports it. Otherwise playback pauses at OUT. You can still seek past the marker yourself.
+- The timeline displays known skip ranges and confirmed jumps for the current episode, including native skip-button clicks and IN and OUT jumps.
 
-## IN und OUT pro Staffel
+## Media keys
 
-- Öffne **Marker** am Player, wähle **IN setzen** oder **OUT setzen** und klicke auf die Zeitleiste. Alternativ übernimmt das Menü die aktuelle Position. Das geöffnete Menü bleibt bedienbar, wenn die Playersteuerung automatisch ausblendet. `Esc` beendet den Setzmodus. Beide Marken lassen sich einzeln ersetzen oder löschen.
-- **IN** legt den Anfang des Folgeninhalts fest und funktioniert auch allein. Beginnt die Wiedergabe vor IN, springt der Player direkt zur Marke, sofern **Intro** für den Dienst eingeschaltet ist.
-- **OUT** liegt in jeder Folge derselben Staffel im gleichen Abstand zum Ende und funktioniert auch allein. Wenn die laufende Wiedergabe OUT erreicht und **Abspann** für den Dienst eingeschaltet ist, verwendet Marathon Skipper die Funktion **Nächste Folge** des Players. Die nächste Folge muss eindeutig bestätigt sein. Ist die Funktion oder die Folge nicht verfügbar, pausiert der Player bei OUT. Bewusstes manuelles Spulen bleibt möglich.
-- Die Zeitleiste zeigt bekannte Skip-Bereiche und bestätigte Sprünge der jeweiligen Folge. Dazu gehören Sprünge über die Skip-Tasten des Players und tatsächliche IN- und OUT-Sprünge. Mehrere getrennte Bereiche derselben Art bleiben sichtbar. Die Staffelmarker, erfassten Zeitbereiche und Skip-Zähler werden verschlüsselt im lokalen Browserprofil gespeichert.
+The popup lets you assign separate actions to single and double presses of **Previous**, **Play/Pause** and **Next**.
 
-## Versehentlichen Skip rückgängig machen
-
-Nach jedem automatischen Sprung erscheint der Hinweis mit einem Knopf **Rückgängig** (7 Sekunden lang). Auslösen geht auch mit `Alt+Shift+Z` oder über eine Medientaste (Aktion „Skip rückgängig“).
-
-Rückgängig macht zweierlei:
-1. Es springt an die Stelle zurück, an der der Sprung begonnen hat.
-2. Es schaltet **diese Skip-Art für die laufende Folge** ab, damit derselbe Abschnitt nicht sofort wieder übersprungen wird.
-
-Die Abschaltung gilt nur bis zum Folgenwechsel und wird nicht gespeichert; die Schalter im Popup bleiben unberührt. Eine neue Folge erkennt die Erweiterung an Adresse und Laufzeit des Videos, also auch beim Weiterlaufen per Autoplay ohne Adresswechsel.
-
-Hat der Player den Rücksprung nicht ausgeführt (etwa weil die Folge inzwischen gewechselt hat), sagt der Hinweis das. Die Skip-Art bleibt trotzdem abgeschaltet.
-
-## Medientasten
-
-Die Tasten ⏮ Zurück, ⏯ Play/Pause und ⏭ Vor lassen sich im Popup unter **Medientasten** frei belegen, jeweils getrennt für einfachen und doppelten Druck.
-
-| Aktion | Wirkung |
+| Default key | Action |
 |---|---|
-| Abschnitt überspringen | Klickt einen sichtbaren Skip-Button. Gibt es keinen: bei Crunchyroll ans Ende des aktuellen Abschnitts laut Zeitmarken, sonst um die lange Spulzeit (Standard 85 s) vorspulen. |
-| Nächste Folge | wie `Alt+Shift+N` |
-| Vor-/Zurückspulen kurz/lang | Spulzeiten einstellbar (Standard 10 s / 85 s) |
-| Skip rückgängig | wie `Alt+Shift+Z` (siehe oben) |
-| Play/Pause, Standard des Dienstes | normales Verhalten der Seite |
-| Auto-Skip ein/aus | schaltet das automatische Überspringen um |
+| Previous | Jump back 10 seconds |
+| Play/Pause | Toggle playback |
+| Next | Skip the current segment |
+| Next, twice | Go to the next episode |
 
-Standardbelegung: ⏮ 1× = 10 s zurück · ⏯ 1× = Play/Pause · ⏭ 1× = Abschnitt überspringen, 2× = nächste Folge.
+The segment action uses a visible skip button. If there is none, it can use a known Crunchyroll segment or jump forward by the configured long seek interval. Short and long seek intervals default to 10 and 85 seconds. When you assign a double-press action, a single press waits for the double-press window, which defaults to 400 ms.
 
-**Funktionsweise:** Die Erweiterung übernimmt im Streaming-Tab die Media-Session-Aktionen (`content/mediakeys-main.js`). Windows schickt Medientasten an die App, die zuletzt Medien abgespielt hat. Deshalb funktionieren die Tasten auch, wenn ein Spiel im Vordergrund ist, und Spotify, YouTube und Co. behalten ihre Tasten, sobald sie selbst abspielen. Ist ein Doppeldruck belegt, wartet die Taste das Doppeldruck-Fenster (Standard 400 ms) ab, bevor der Einfachdruck auslöst.
+## Privacy
 
-**Falls die Tasten nicht ankommen** (etwa weil ein anderes Programm sie abfängt): Unter `brave://extensions/shortcuts` die Befehle „Taste Zurück/Play/Pause/Vor“ direkt mit den Medientasten belegen und rechts **Global** wählen. Dann schnappt sich Brave die Tasten allerdings systemweit, auch für Spotify.
+The player features activate after you consent in the popup. They use the streaming page address, playback position and show, season and episode identifiers to identify the player and apply your settings. Settings stay in your browser profile. Season markers, confirmed skip ranges and skip counts are stored locally in encrypted form.
 
-## So funktioniert es
+Required catalogue information and skip timestamps are requested from the streaming services. Netflix and Crunchyroll may use your existing browser session for these requests. You can use the popup's marker status to check the active tab and copy a diagnostic summary to your clipboard.
 
-| Dienst | Vorgehen |
-|---|---|
-| Netflix | Klickt `player-skip-intro`, `player-skip-recap` und `next-episode-seamless-button*` und bestätigt `interrupt-autoplay-continue` („Schaust du noch?“). Gespult wird über die interne Player-API (`content/netflix-main.js`, läuft im Seitenkontext), weil Netflix direktes `currentTime` mit Fehler M7375 ablehnt. |
-| Prime Video | Klickt `.atvwebplayersdk-skipelement-button` und zusätzlich alles Klickbare im Player, dessen kurzer Text nach Überspringen klingt – Prime Video vergibt wechselnde Zufallsklassen. Die „Als Nächstes“-Karte wird nur geklickt, wenn laut Titelzeile eine Serienfolge läuft oder die Karte selbst nach einer Folge aussieht, damit bei Filmen keine Empfehlung startet. |
-| Disney+ | Erkennt die nativen Schaltflächen für Intro, Zusammenfassung und Abspann im aktiven Player. Durchsucht dafür auch die verschachtelten Shadow-DOMs des Skip-Overlays. |
-| Crunchyroll | Liest die offiziellen Zeitmarken aus `static.crunchyroll.com/skip-events/production/<id>.json` und springt einmal pro Folge ans Ende von Intro, Rückblick, Abspann oder Vorschau. Klickt zusätzlich Crunchyrolls eigenen Skip-Button, falls er erscheint. |
+## License
 
-## Dateien
-
-- `manifest.json`: Rechte, Kurzbefehle, Content-Script-Zuordnung
-- `background.js`: Service Worker (Crunchyroll-Zeitmarken, Badge, Kurzbefehle)
-- `shared/settings.js`: Standardeinstellungen
-- `content/core.js`: gemeinsame Logik (Buttons finden, klicken, Verzögerung, Hinweis, Zähler, „Nächste Folge“)
-- `content/mediakeys-main.js`: Medientasten über die Media Session (Seitenkontext)
-- `content/netflix.js`, `netflix-main.js`, `amazon.js`, `disney.js`, `crunchyroll.js`: Selektoren und Verhalten pro Dienst
-- `popup/`: Einstellungsseite
-
-## Fehlersuche
-
-Der **Markerstatus** im Add-on-Popup bezieht sich auf den aktiven Tab. Er zeigt zum Beispiel eine noch laufende Folgenzuordnung, eine fehlende Zeitleiste oder einen deaktivierten Auto-Skip-Schalter. **Diagnose kopieren** legt Version, Dienst, Status, Grund und das Ergebnis der letzten Markeraktion der aktuellen Folge in die Zwischenablage.
-
-1. Im Popup unter **Allgemein** das **Debug-Protokoll** einschalten.
-2. Folge abspielen, `F12` → Reiter **Konsole**.
-3. Direkt nach dem Laden muss dort `[Marathon Skipper] aktiv für prime: …` stehen. Fehlt die Zeile, läuft das Content Script auf dieser Adresse nicht (Erweiterung neu laden, Tab neu laden, Adresse mit den `matches` in `manifest.json` vergleichen).
-4. Während Intro und Abspann zeigt das Protokoll jeden gefundenen Button mit `sichtbar=` und `eingeschaltet=` sowie jeden Klick.
-
-Findet die Erweiterung gar keinen Button, liefert `tools/prime-diagnose.js` die echten Namen: Inhalt der Datei in die Konsole des laufenden Players einfügen, Enter, Intro oder Abspann abwarten. Jede `MS-DIAG`-Zeile beschreibt ein klickbares Element im Player. Der passende Klassenname oder `data-testid` kommt dann in die Datei unter `content/`.
-
-## Wenn etwas nicht mehr klappt
-
-Die Dienste ändern ihre Player-Oberfläche gelegentlich. Dann im Player per Rechtsklick auf den Skip-Button → **Untersuchen** den neuen Klassennamen oder `data-*`-Wert ablesen und in der passenden Datei unter `content/` ergänzen.
+The project source code is available under the [PolyForm Noncommercial License 1.0.0](LICENSE), which allows use, modification and distribution subject to its noncommercial terms. Portions derived from Improve-Crunchyroll retain their [MIT license](LICENSE-Improve-Crunchyroll.txt). The [third-party notices](DRITTHINWEISE.txt) list the sources.

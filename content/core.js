@@ -2,6 +2,7 @@
 // Kurzbefehl "Nächste Folge".
 (() => {
   const MS = (globalThis.MarathonSkipper = {});
+  const uiLanguage = MS_TEXT('player_language');
 
   let settings = { ...MS_DEFAULTS };
   MS.ready = chrome.storage.local.get(MS_DEFAULTS).then((stored) => {
@@ -121,30 +122,30 @@
   MS.delayMs = () => Math.max(0, Number(settings.delay) || 0) * 1000;
 
   const LABELS = {
-    intro: 'Intro übersprungen',
-    recap: 'Rückblick übersprungen',
-    credits: 'Abspann übersprungen',
-    preview: 'Vorschau übersprungen',
-    stillWatching: 'Weiter geht’s',
-    next: 'Nächste Folge',
-    skip: 'Abschnitt übersprungen',
-    fwdShort: 'Vorgespult',
-    fwdLong: 'Vorgespult',
-    backShort: 'Zurückgespult',
-    backLong: 'Zurückgespult',
-    autoOn: 'Auto-Skip an',
-    autoOff: 'Auto-Skip aus',
-    undo: 'Zurückgesprungen',
-    undoNone: 'Nichts zum Rückgängigmachen',
-    markerIn: 'Zum IN-Marker gesprungen',
+    intro: MS_TEXT('player_toast_intro'),
+    recap: MS_TEXT('player_toast_recap'),
+    credits: MS_TEXT('player_toast_credits'),
+    preview: MS_TEXT('player_toast_preview'),
+    stillWatching: MS_TEXT('player_toast_still_watching'),
+    next: MS_TEXT('player_toast_next'),
+    skip: MS_TEXT('player_toast_section'),
+    fwdShort: MS_TEXT('player_toast_forward'),
+    fwdLong: MS_TEXT('player_toast_forward'),
+    backShort: MS_TEXT('player_toast_back'),
+    backLong: MS_TEXT('player_toast_back'),
+    autoOn: MS_TEXT('player_toast_auto_on'),
+    autoOff: MS_TEXT('player_toast_auto_off'),
+    undo: MS_TEXT('player_toast_undone'),
+    undoNone: MS_TEXT('player_toast_undo_none'),
+    markerIn: MS_TEXT('player_toast_marker_in'),
   };
 
   const TYPE_NAMES = {
-    intro: 'Intro',
-    recap: 'Rückblick',
-    credits: 'Abspann',
-    preview: 'Vorschau',
-    stillWatching: 'Nachfrage',
+    intro: MS_TEXT('player_type_intro'),
+    recap: MS_TEXT('player_type_recap'),
+    credits: MS_TEXT('player_type_credits'),
+    preview: MS_TEXT('player_type_preview'),
+    stillWatching: MS_TEXT('player_type_still_watching'),
   };
 
   // Ordnet einen Button-Text einem Typ zu (Deutsch/Englisch plus ein paar weitere Sprachen).
@@ -200,7 +201,8 @@
     document.getElementById('marathon-skipper-toast')?.remove();
     const toast = document.createElement('div');
     toast.id = 'marathon-skipper-toast';
-    toast.textContent = `${type.startsWith('back') ? '⏪' : '⏭'} ${text || LABELS[type] || 'Übersprungen'}`;
+    toast.lang = uiLanguage;
+    toast.textContent = `${type.startsWith('back') ? '⏪' : '⏭'} ${text || LABELS[type] || MS_TEXT('player_toast_skipped')}`;
     Object.assign(toast.style, {
       position: 'fixed',
       top: '24px',
@@ -222,9 +224,8 @@
 
     if (undoable) {
       const button = document.createElement('button');
-      button.textContent = 'Rückgängig';
-      button.title = type === 'markerIn' ? 'Zum Folgenanfang zurückspringen (Alt+Shift+Z)' :
-        'Zurückspringen und diese Art für die Folge abschalten (Alt+Shift+Z)';
+      button.textContent = MS_TEXT('player_undo');
+      button.title = MS_TEXT(type === 'markerIn' ? 'player_undo_marker_title' : 'player_undo_title');
       Object.assign(button.style, {
         cursor: 'pointer',
         border: '1px solid rgba(255,255,255,0.45)',
@@ -284,17 +285,17 @@
       const target = Math.max(0, time);
       serviceSeek(video, target);
       MS.log('rückgängig: zurück auf', target, '– abgeschaltet für diese Folge:', type);
-      MS.toast('undo', { text: `Zurück – ${name} für diese Folge aus` });
+      MS.toast('undo', { text: MS_TEXT('player_undo_applied', [name]) });
       // Nachsehen, ob der Player den Sprung wirklich ausgeführt hat.
       setTimeout(() => {
         if (Math.abs(video.currentTime - target) <= 3) return;
         MS.log('Rücksprung hat nicht gewirkt, Position:', video.currentTime);
-        MS.toast('undo', { text: `Rücksprung nicht möglich – ${name} für diese Folge aus` });
+        MS.toast('undo', { text: MS_TEXT('player_undo_failed', [name]) });
       }, 900);
     } else {
       // Folge hat inzwischen gewechselt (z. B. nach "Nächste Folge"): nur noch abschalten.
       MS.log('rückgängig ohne Sprung (andere Folge) – abgeschaltet:', type);
-      MS.toast('undo', { text: `${name} für diese Folge aus (Sprung nicht mehr möglich)` });
+      MS.toast('undo', { text: MS_TEXT('player_undo_unavailable', [name]) });
     }
   };
 
@@ -495,8 +496,9 @@
     const button = document.createElement('button');
     button.id = 'marathon-skipper-forward-90';
     button.type = 'button';
+    button.lang = uiLanguage;
     button.textContent = '+1:30';
-    button.title = '90 Sekunden vorspulen';
+    button.title = MS_TEXT('player_forward_90');
     button.setAttribute('aria-label', button.title);
     Object.assign(button.style, {
       all: 'revert', flex: '0 0 auto', alignSelf: 'center', boxSizing: 'border-box',

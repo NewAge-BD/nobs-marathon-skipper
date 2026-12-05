@@ -1,0 +1,520 @@
+{
+  "extension_description": {
+    "message": "Überspringt Intros, Rückblicke und Abspann automatisch auf Netflix, Prime Video, Disney+ und Crunchyroll."
+  },
+  "command_toggle": {
+    "message": "NoBS Marathon Skipper ein-/ausschalten"
+  },
+  "command_next_episode": {
+    "message": "Zur nächsten Folge springen"
+  },
+  "command_undo_skip": {
+    "message": "Letzten Skip rückgängig machen"
+  },
+  "command_media_previous": {
+    "message": "Taste „Zurück“ (Belegung im Popup)"
+  },
+  "command_media_play": {
+    "message": "Taste „Play/Pause“ (Belegung im Popup)"
+  },
+  "command_media_next": {
+    "message": "Taste „Vor“ (Belegung im Popup)"
+  },
+  "badge_off": {
+    "message": "AUS"
+  },
+  "action_none": {
+    "message": "Nichts"
+  },
+  "action_default": {
+    "message": "Standard des Dienstes"
+  },
+  "action_play_pause": {
+    "message": "Play/Pause"
+  },
+  "action_skip": {
+    "message": "Abschnitt überspringen"
+  },
+  "action_next": {
+    "message": "Nächste Folge"
+  },
+  "action_undo": {
+    "message": "Skip rückgängig"
+  },
+  "action_forward_short": {
+    "message": "Vorspulen (kurz)"
+  },
+  "action_forward_long": {
+    "message": "Vorspulen (lang)"
+  },
+  "action_back_short": {
+    "message": "Zurückspulen (kurz)"
+  },
+  "action_back_long": {
+    "message": "Zurückspulen (lang)"
+  },
+  "action_toggle": {
+    "message": "Auto-Skip ein/aus"
+  },
+  "player_language": {
+    "message": "de"
+  },
+  "player_type_intro": {
+    "message": "Intro"
+  },
+  "player_type_recap": {
+    "message": "Rückblick"
+  },
+  "player_type_credits": {
+    "message": "Abspann"
+  },
+  "player_type_preview": {
+    "message": "Vorschau"
+  },
+  "player_type_still_watching": {
+    "message": "Nachfrage"
+  },
+  "player_type_marker_in": {
+    "message": "IN-Sprung"
+  },
+  "player_type_marker_out": {
+    "message": "OUT-Sprung"
+  },
+  "player_toast_intro": {
+    "message": "Intro übersprungen"
+  },
+  "player_toast_recap": {
+    "message": "Rückblick übersprungen"
+  },
+  "player_toast_credits": {
+    "message": "Abspann übersprungen"
+  },
+  "player_toast_preview": {
+    "message": "Vorschau übersprungen"
+  },
+  "player_toast_still_watching": {
+    "message": "Weiter geht’s"
+  },
+  "player_toast_next": {
+    "message": "Nächste Folge"
+  },
+  "player_toast_section": {
+    "message": "Abschnitt übersprungen"
+  },
+  "player_toast_forward": {
+    "message": "Vorgespult"
+  },
+  "player_toast_back": {
+    "message": "Zurückgespult"
+  },
+  "player_toast_auto_on": {
+    "message": "Auto-Skip an"
+  },
+  "player_toast_auto_off": {
+    "message": "Auto-Skip aus"
+  },
+  "player_toast_undone": {
+    "message": "Zurückgesprungen"
+  },
+  "player_toast_undo_none": {
+    "message": "Nichts zum Rückgängigmachen"
+  },
+  "player_toast_marker_in": {
+    "message": "Zum IN-Marker gesprungen"
+  },
+  "player_toast_skipped": {
+    "message": "Übersprungen"
+  },
+  "player_undo": {
+    "message": "Rückgängig"
+  },
+  "player_undo_marker_title": {
+    "message": "Zum Folgenanfang zurückspringen (Alt+Shift+Z)"
+  },
+  "player_undo_title": {
+    "message": "Zurückspringen und diese Art für die Folge abschalten (Alt+Shift+Z)"
+  },
+  "player_undo_applied": {
+    "message": "Zurück – $SECTION$ für diese Folge aus",
+    "placeholders": {
+      "section": {
+        "content": "$1",
+        "example": "Intro"
+      }
+    }
+  },
+  "player_undo_failed": {
+    "message": "Rücksprung nicht möglich – $SECTION$ für diese Folge aus",
+    "placeholders": {
+      "section": {
+        "content": "$1",
+        "example": "Intro"
+      }
+    }
+  },
+  "player_undo_unavailable": {
+    "message": "$SECTION$ für diese Folge aus (Sprung nicht mehr möglich)",
+    "placeholders": {
+      "section": {
+        "content": "$1",
+        "example": "Intro"
+      }
+    }
+  },
+  "player_forward_90": {
+    "message": "90 Sekunden vorspulen"
+  },
+  "player_markers": {
+    "message": "Marker"
+  },
+  "player_season_markers": {
+    "message": "Staffelmarker"
+  },
+  "player_close_markers": {
+    "message": "Markermenü schließen"
+  },
+  "player_choose_marker_position": {
+    "message": "$MARK$ auf der Zeitleiste wählen oder aktuelle Position übernehmen.",
+    "placeholders": {
+      "mark": {
+        "content": "$1",
+        "example": "IN"
+      }
+    }
+  },
+  "player_set_in": {
+    "message": "IN setzen"
+  },
+  "player_set_out": {
+    "message": "OUT setzen"
+  },
+  "player_clear_in": {
+    "message": "IN löschen"
+  },
+  "player_clear_out": {
+    "message": "OUT löschen"
+  },
+  "player_use_current_position": {
+    "message": "Aktuelle Position übernehmen"
+  },
+  "player_skip_range": {
+    "message": "$SECTION$ $START$ bis $END$",
+    "placeholders": {
+      "section": {
+        "content": "$1",
+        "example": "Intro"
+      },
+      "start": {
+        "content": "$2",
+        "example": "0:23"
+      },
+      "end": {
+        "content": "$3",
+        "example": "1:40"
+      }
+    }
+  },
+  "player_invalid_marker_order": {
+    "message": "IN muss vor OUT liegen."
+  },
+  "player_marker_save_failed": {
+    "message": "Marke konnte nicht gespeichert werden."
+  },
+  "popup_toggle_title": {
+    "message": "Alles ein/aus (Alt+Shift+S)"
+  },
+  "popup_toggle_label": {
+    "message": "Auto-Skip"
+  },
+  "popup_enable_controls": {
+    "message": "Wiedergabesteuerung aktivieren"
+  },
+  "popup_privacy_data": {
+    "message": "Für Auto-Skip, Medientasten und Marker verarbeitet NoBS Marathon Skipper auf Netflix, Prime Video, Disney+ und Crunchyroll die Seitenadresse, Playerdaten wie Wiedergabestand sowie Serien-, Staffel- und Folgenkennungen."
+  },
+  "popup_privacy_storage": {
+    "message": "Einstellungen, Marker, bestätigte Skip-Bereiche und Skip-Zähler bleiben in deinem Browserprofil. Benötigte Katalogdaten und Skip-Zeiten ruft die Erweiterung beim jeweiligen Streamingdienst ab. Netflix und Crunchyroll können dafür die vorhandene Browsersitzung verwenden."
+  },
+  "popup_privacy_reload": {
+    "message": "Lade bereits geöffnete Streaming-Tabs nach der Aktivierung neu."
+  },
+  "popup_accept": {
+    "message": "Einwilligen und aktivieren"
+  },
+  "popup_granted_reload": {
+    "message": "Aktiviert. Lade bereits geöffnete Streaming-Tabs neu."
+  },
+  "popup_marker_status": {
+    "message": "Markerstatus"
+  },
+  "popup_checking_player": {
+    "message": "Player wird geprüft …"
+  },
+  "popup_copy_diagnostic": {
+    "message": "Diagnose kopieren"
+  },
+  "popup_active_tab_hint": {
+    "message": "Der Status bezieht sich auf den aktiven Tab."
+  },
+  "popup_intro": {
+    "message": "Intro"
+  },
+  "popup_recap": {
+    "message": "Rückblick"
+  },
+  "popup_credits_next": {
+    "message": "Abspann → nächste Folge"
+  },
+  "popup_credits": {
+    "message": "Abspann"
+  },
+  "popup_preview": {
+    "message": "Vorschau"
+  },
+  "popup_confirm_watching": {
+    "message": "„Schaust du noch?“ bestätigen"
+  },
+  "popup_media_keys": {
+    "message": "Medientasten"
+  },
+  "popup_capture_media_keys": {
+    "message": "Tastatur-Medientasten übernehmen"
+  },
+  "popup_press_once": {
+    "message": "1× drücken"
+  },
+  "popup_press_twice": {
+    "message": "2× drücken"
+  },
+  "popup_previous_key": {
+    "message": "⏮ Zurück"
+  },
+  "popup_previous_once": {
+    "message": "Taste „Zurück“, einmal drücken"
+  },
+  "popup_previous_twice": {
+    "message": "Taste „Zurück“, zweimal drücken"
+  },
+  "popup_play_key": {
+    "message": "⏯ Play/Pause"
+  },
+  "popup_play_once": {
+    "message": "Taste „Play/Pause“, einmal drücken"
+  },
+  "popup_play_twice": {
+    "message": "Taste „Play/Pause“, zweimal drücken"
+  },
+  "popup_next_key": {
+    "message": "⏭ Vor"
+  },
+  "popup_next_once": {
+    "message": "Taste „Vor“, einmal drücken"
+  },
+  "popup_next_twice": {
+    "message": "Taste „Vor“, zweimal drücken"
+  },
+  "popup_seek_distances": {
+    "message": "Spulen kurz / lang"
+  },
+  "popup_short_seek_seconds": {
+    "message": "Kurze Spulzeit in Sekunden"
+  },
+  "popup_long_seek_seconds": {
+    "message": "Lange Spulzeit in Sekunden"
+  },
+  "popup_double_press_window": {
+    "message": "Doppeldruck-Fenster"
+  },
+  "popup_general": {
+    "message": "Allgemein"
+  },
+  "popup_delay": {
+    "message": "Verzögerung"
+  },
+  "popup_show_notice": {
+    "message": "Hinweis beim Überspringen"
+  },
+  "popup_debug_log": {
+    "message": "Debug-Protokoll (Konsole des Tabs, F12)"
+  },
+  "popup_shortcuts_hint": {
+    "message": "Alt+Shift+S: Auto-Skip ein/aus · Alt+Shift+N: nächste Folge · Alt+Shift+Z: Skip rückgängig (springt zurück und schaltet diese Art für die laufende Folge ab)"
+  },
+  "popup_stats_empty": {
+    "message": "Noch nichts übersprungen"
+  },
+  "popup_reset": {
+    "message": "Zurücksetzen"
+  },
+  "popup_stats_unavailable": {
+    "message": "Skip-Zähler nicht verfügbar"
+  },
+  "popup_stats_summary": {
+    "message": "Übersprungen: $SECTIONS$",
+    "placeholders": {
+      "sections": {
+        "content": "$1",
+        "example": "3 Intros, 2 Rückblicke"
+      }
+    }
+  },
+  "popup_stat_intro": {
+    "message": "Intros"
+  },
+  "popup_stat_intro_one": {
+    "message": "Intro"
+  },
+  "popup_stat_recap": {
+    "message": "Rückblicke"
+  },
+  "popup_stat_recap_one": {
+    "message": "Rückblick"
+  },
+  "popup_stat_credits": {
+    "message": "Abspanne"
+  },
+  "popup_stat_credits_one": {
+    "message": "Abspann"
+  },
+  "popup_stat_preview": {
+    "message": "Vorschauen"
+  },
+  "popup_stat_preview_one": {
+    "message": "Vorschau"
+  },
+  "popup_stat_stillwatching": {
+    "message": "Nachfragen"
+  },
+  "popup_stat_stillwatching_one": {
+    "message": "Nachfrage"
+  },
+  "popup_diagnostic_copied": {
+    "message": "Diagnose kopiert."
+  },
+  "popup_diagnostic_copy_failed": {
+    "message": "Diagnose konnte nicht kopiert werden."
+  },
+  "popup_activation_failed": {
+    "message": "Die Aktivierung konnte nicht abgeschlossen werden. Versuche es erneut."
+  },
+  "popup_status_ready_title": {
+    "message": "Marker bereit"
+  },
+  "popup_status_ready_hint": {
+    "message": "Setze oder bearbeite IN und OUT am Player."
+  },
+  "popup_status_unsupported_tab_title": {
+    "message": "Kein unterstützter Streaming-Tab"
+  },
+  "popup_status_unsupported_tab_hint": {
+    "message": "Öffne eine Folge bei Netflix, Prime Video, Disney+ oder Crunchyroll."
+  },
+  "popup_status_no_response_title": {
+    "message": "Playerstatus ausstehend"
+  },
+  "popup_status_no_response_hint": {
+    "message": "Lade den Streaming-Tab neu, falls der Status ausbleibt."
+  },
+  "popup_status_stale_tab_title": {
+    "message": "Playerstatus ausstehend"
+  },
+  "popup_status_stale_tab_hint": {
+    "message": "Der aktive Tab wird erneut geprüft."
+  },
+  "popup_status_no_player_title": {
+    "message": "Kein aktiver Player"
+  },
+  "popup_status_no_player_hint": {
+    "message": "Öffne eine Serienfolge."
+  },
+  "popup_status_no_timeline_title": {
+    "message": "Zeitleiste nicht sichtbar"
+  },
+  "popup_status_no_timeline_hint": {
+    "message": "Blende die Playersteuerung ein."
+  },
+  "popup_status_identity_pending_title": {
+    "message": "Folge wird zugeordnet"
+  },
+  "popup_status_identity_pending_hint": {
+    "message": "Warte, bis die Staffel erkannt wurde."
+  },
+  "popup_status_identity_unknown_title": {
+    "message": "Folge nicht eindeutig erkannt"
+  },
+  "popup_status_identity_unknown_hint": {
+    "message": "Öffne die Folge über ihre Serien- oder Staffelseite."
+  },
+  "popup_status_ad_title": {
+    "message": "Werbung läuft"
+  },
+  "popup_status_ad_hint": {
+    "message": "Marker stehen nach der Werbung wieder bereit."
+  },
+  "popup_status_in_only_title": {
+    "message": "IN bereit"
+  },
+  "popup_status_in_only_hint": {
+    "message": "Beginnt die Wiedergabe vor IN, springt der Player zur Marke."
+  },
+  "popup_status_out_only_title": {
+    "message": "OUT bereit"
+  },
+  "popup_status_out_only_hint": {
+    "message": "Bei OUT verwendet der Player seine Funktion „Nächste Folge“."
+  },
+  "popup_status_markers_incomplete_title": {
+    "message": "Keine Marker gesetzt"
+  },
+  "popup_status_markers_incomplete_hint": {
+    "message": "Setze IN für den Startsprung oder OUT für den Folgenwechsel."
+  },
+  "popup_status_markers_invalid_title": {
+    "message": "Marker passen nicht zur Folge"
+  },
+  "popup_status_markers_invalid_hint": {
+    "message": "Setze die Marken innerhalb der Zeitleiste. Falls du IN nutzt, setze es vor OUT."
+  },
+  "popup_status_auto_disabled_title": {
+    "message": "Markerautomatik aus"
+  },
+  "popup_status_auto_disabled_hint": {
+    "message": "Prüfe Auto-Skip und die Intro-/Abspann-Schalter des Dienstes."
+  },
+  "popup_status_auto_intro_disabled_title": {
+    "message": "IN-Automatik aus"
+  },
+  "popup_status_auto_intro_disabled_hint": {
+    "message": "Aktiviere Intro für diesen Dienst, um automatisch zu IN zu springen."
+  },
+  "popup_status_auto_out_disabled_title": {
+    "message": "OUT-Automatik aus"
+  },
+  "popup_status_auto_out_disabled_hint": {
+    "message": "Aktiviere Abspann für diesen Dienst, um bei OUT weiterzuschalten."
+  },
+  "popup_status_out_no_next_title": {
+    "message": "Bei OUT pausiert"
+  },
+  "popup_status_out_no_next_hint": {
+    "message": "Wähle die nächste Folge im Player."
+  },
+  "popup_status_out_next_failed_title": {
+    "message": "Bei OUT pausiert"
+  },
+  "popup_status_out_next_failed_hint": {
+    "message": "Der Folgenwechsel ist ausgeblieben. Wähle die nächste Folge im Player."
+  },
+  "popup_status_clock_unavailable_title": {
+    "message": "Wiedergabezeit fehlt"
+  },
+  "popup_status_clock_unavailable_hint": {
+    "message": "Warte, bis der Player die Folge geladen hat."
+  },
+  "popup_status_storage_unavailable_title": {
+    "message": "Marker konnten nicht geladen werden"
+  },
+  "popup_status_storage_unavailable_hint": {
+    "message": "Lade den Streaming-Tab neu und öffne das Popup erneut."
+  }
+}

@@ -1,3 +1,5 @@
+const MS_TEXT = (key, substitutions) => chrome.i18n.getMessage(key, substitutions);
+
 // Gemeinsame Standardwerte für Popup, Content Scripts und Service Worker.
 const MS_DEFAULTS = {
   enabled: true,
@@ -40,15 +42,15 @@ const MS_STAT_KEYS = ['intro', 'recap', 'credits', 'preview', 'stillWatching'];
 const MS_PRIVATE_STORAGE_PREFIX = 'ms-private-v1:';
 
 const MS_KEY_ACTIONS = {
-  none: 'Nichts',
-  default: 'Standard des Dienstes',
-  playPause: 'Play/Pause',
-  skip: 'Abschnitt überspringen',
-  next: 'Nächste Folge',
-  undo: 'Skip rückgängig',
-  fwdShort: 'Vorspulen (kurz)',
-  fwdLong: 'Vorspulen (lang)',
-  backShort: 'Zurückspulen (kurz)',
-  backLong: 'Zurückspulen (lang)',
-  toggle: 'Auto-Skip ein/aus',
+  none: MS_TEXT('action_none'),
+  default: MS_TEXT('action_default'),
+  playPause: MS_TEXT('action_play_pause'),
+  skip: MS_TEXT('action_skip'),
+  next: MS_TEXT('action_next'),
+  undo: MS_TEXT('action_undo'),
+  fwdShort: MS_TEXT('action_forward_short'),
+  fwdLong: MS_TEXT('action_forward_long'),
+  backShort: MS_TEXT('action_back_short'),
+  backLong: MS_TEXT('action_back_long'),
+  toggle: MS_TEXT('action_toggle'),
 };

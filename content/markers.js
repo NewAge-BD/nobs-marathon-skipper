@@ -1,13 +1,14 @@
 (() => {
   const MS = globalThis.MarathonSkipper;
+  const uiLanguage = MS_TEXT('player_language');
   const { ancestors, contains, rect } = MS.playerGeometry;
   const SKIP_TYPES = {
-    intro: { label: 'Intro', color: '#f5bc50' },
-    recap: { label: 'Rückblick', color: '#f189c0' },
-    credits: { label: 'Abspann', color: '#aa97ff' },
-    preview: { label: 'Vorschau', color: '#80d28f' },
-    markerIn: { label: 'IN-Sprung', color: '#6fe1da' },
-    markerOut: { label: 'OUT-Sprung', color: '#f6f7fb' },
+    intro: { label: MS_TEXT('player_type_intro'), color: '#f5bc50' },
+    recap: { label: MS_TEXT('player_type_recap'), color: '#f189c0' },
+    credits: { label: MS_TEXT('player_type_credits'), color: '#aa97ff' },
+    preview: { label: MS_TEXT('player_type_preview'), color: '#80d28f' },
+    markerIn: { label: MS_TEXT('player_type_marker_in'), color: '#6fe1da' },
+    markerOut: { label: MS_TEXT('player_type_marker_out'), color: '#f6f7fb' },
   };
 
   const validTime = (time) => Number.isFinite(time) && time >= 0;
@@ -183,8 +184,9 @@
       position: 'fixed', inset: '0', pointerEvents: 'none', zIndex: '2147483646',
       font: '600 13px/1.35 system-ui, sans-serif', color: '#fff',
     });
+    overlay.lang = uiLanguage;
     const drawing = element('div', { position: 'absolute', pointerEvents: 'none' });
-    const toggle = makeButton('Marker', () => {
+    const toggle = makeButton(MS_TEXT('player_markers'), () => {
       if (open) return dismiss();
       open = true;
       status.textContent = '';
@@ -192,6 +194,7 @@
       setIn.focus({ preventScroll: true });
     });
     toggle.id = 'marathon-skipper-markers';
+    toggle.lang = uiLanguage;
     toggle.setAttribute('aria-controls', 'marathon-skipper-marker-menu');
     toggle.setAttribute('aria-expanded', 'false');
     Object.assign(toggle.style, {
@@ -208,12 +211,12 @@
     });
     menu.id = 'marathon-skipper-marker-menu';
     menu.setAttribute('role', 'group');
-    menu.setAttribute('aria-label', 'Staffelmarker');
+    menu.setAttribute('aria-label', MS_TEXT('player_season_markers'));
     isolateControls(menu);
     const header = element('div', { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' });
     const details = element('div', { color: '#ddd' });
     const closeMenu = makeButton('×', () => dismiss());
-    closeMenu.setAttribute('aria-label', 'Markermenü schließen');
+    closeMenu.setAttribute('aria-label', MS_TEXT('player_close_markers'));
     header.append(details, closeMenu);
     const rows = element('div', { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' });
     const status = element('div', { marginTop: '6px', color: '#f4dba3' });
@@ -223,14 +226,14 @@
       armed = mark;
       timelinePress = null;
       if (episode) episode.previous = null;
-      status.textContent = `${mark.toUpperCase()} auf der Zeitleiste wählen oder aktuelle Position übernehmen.`;
+      status.textContent = MS_TEXT('player_choose_marker_position', [mark.toUpperCase()]);
       updateMenu();
     };
-    const setIn = makeButton('IN setzen', () => arm('in'));
-    const setOut = makeButton('OUT setzen', () => arm('out'));
-    const removeIn = makeButton('IN löschen', () => save('in', null));
-    const removeOut = makeButton('OUT löschen', () => save('out', null));
-    const fromVideo = makeButton('Aktuelle Position übernehmen', () => {
+    const setIn = makeButton(MS_TEXT('player_set_in'), () => arm('in'));
+    const setOut = makeButton(MS_TEXT('player_set_out'), () => arm('out'));
+    const removeIn = makeButton(MS_TEXT('player_clear_in'), () => save('in', null));
+    const removeOut = makeButton(MS_TEXT('player_clear_out'), () => save('out', null));
+    const fromVideo = makeButton(MS_TEXT('player_use_current_position'), () => {
       const clock = readClock();
       if (armed && clock) save(armed, clock.time);
     });
@@ -320,7 +323,7 @@
         stripe.dataset.start = String(start);
         stripe.dataset.end = String(end);
         stripe.setAttribute('role', 'img');
-        stripe.setAttribute('aria-label', `${label} ${formatTime(start)} bis ${formatTime(end)}`);
+        stripe.setAttribute('aria-label', MS_TEXT('player_skip_range', [label, formatTime(start), formatTime(end)]));
         drawing.append(stripe);
       }
       for (const type of new Set(ranges.map((range) => range.type))) {
@@ -401,7 +404,7 @@
       if (value === null) delete pending[mark];
       else pending[mark] = value;
       if (value !== null && validTime(pending.in) && validTime(pending.out) && !complete(markerTimes(pending, clock.duration))) {
-        status.textContent = 'IN muss vor OUT liegen.';
+        status.textContent = MS_TEXT('player_invalid_marker_order');
         current.lastAction = 'save-failed';
         return;
       }
@@ -413,7 +416,7 @@
           value: value === null ? null : pending[mark], duration: clock.duration });
         if (result?.range) {
           if (episode === current) {
-            status.textContent = 'IN muss vor OUT liegen.';
+            status.textContent = MS_TEXT('player_invalid_marker_order');
             current.lastAction = 'save-failed';
           }
           return;
@@ -427,7 +430,7 @@
         }
       } catch (error) {
         if (episode === current) {
-          status.textContent = 'Marke konnte nicht gespeichert werden.';
+          status.textContent = MS_TEXT('player_marker_save_failed');
           current.lastAction = 'save-failed';
         }
         MS.log(error);

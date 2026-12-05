@@ -1,12 +1,58 @@
 // Hives Inhaltszeit kann von der Zeit des HTML-Videos abweichen. MAIN hat Zugriff auf den Player.
 (() => {
-  const getPlayer = (event, video) => {
-    const host = event.composedPath().find((node) => node?.localName === 'disney-web-player') ||
-      document.querySelector('disney-web-player');
-    if (host?.mediaElement && host.mediaElement !== video) return { player: null, hive: true };
-    const players = [host?.mediaPlayer, document.querySelector('disney-web-player-ui')?.mediaPlayerApi];
-    const player = players.find((candidate) => typeof candidate?.seek === 'function' && candidate.timeline?.info);
-    return { player, hive: !!host || players.some(Boolean) || video.classList.contains('hive-video') };
+  const AD_SELECTOR = '[data-testid="ad-countdown"], .btm-media-player-ads-playing';
+  const HOST = 'disney-web-player';
+  const HUD = 'disney-web-player-ui';
+  const LEGACY_ROOT = '.btm-media-player, [data-testid="disney-web-player-wrapper"]';
+
+  function* scopedElements(root, selector) {
+    if (root.matches?.(selector)) yield root;
+    yield* root.querySelectorAll(selector);
+    if (root.shadowRoot) yield* scopedElements(root.shadowRoot, selector);
+    for (const element of root.querySelectorAll('*')) {
+      if (element.shadowRoot) yield* scopedElements(element.shadowRoot, selector);
+    }
+  }
+
+  const visible = (element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+
+  const ownedHudPlayer = (scope, video) => {
+    const huds = [...scopedElements(scope, HUD)];
+    if (huds.length !== 1) return null;
+    const [hud] = huds;
+    const { mediaPlayerApi } = hud;
+    const media = hud.mediaElement || mediaPlayerApi?.mediaElement;
+    return media instanceof HTMLMediaElement && media !== video ? null : mediaPlayerApi;
+  };
+
+  const playerState = (path, video) => {
+    const host = path.find((node) => node.matches?.(HOST));
+    const shellIndex = path.findIndex((node) => node.matches?.('dwp-player-everywhere'));
+    const scope = shellIndex === -1
+      ? path.find((node) => node.matches?.(LEGACY_ROOT)) || host
+      : path.slice(shellIndex + 1).find((node) => node instanceof Element && node.localName !== 'slot');
+    if (!(scope instanceof Element) || scope === document.body || scope === document.documentElement ||
+        (host?.mediaElement && host.mediaElement !== video)) return null;
+
+    if (host?.mediaElement !== video) {
+      const shell = shellIndex === -1 ? scope : path[shellIndex];
+      const media = [...scopedElements(host || shell, 'video')].filter((node) => node.readyState > 0 && visible(node));
+      if (media.length !== 1 || media[0] !== video) return null;
+    }
+
+    const hostPlayer = host?.mediaPlayer;
+    const player = hostPlayer?.timeline?.info && typeof hostPlayer.seek === 'function'
+      ? hostPlayer
+      : ownedHudPlayer(scope, video) || hostPlayer;
+    const hive = !!player || shellIndex !== -1 || video.classList.contains('hive-video');
+    const timeline = player?.timeline?.info;
+    const ad = timeline?.isAd === true || player?.interstitials?.isPlaying === true ||
+      player?.state?.interstitials?.isPlaying === true || [...scopedElements(scope, AD_SELECTOR)].some(visible);
+    const time = hive ? timeline?.playheadPositionMs / 1000 : video.currentTime;
+    const duration = hive ? timeline?.programDurationMs / 1000 : video.duration;
+    const hasClock = Number.isFinite(time) && time >= 0 && Number.isFinite(duration) && duration > 0 && time <= duration + 1;
+    const clock = hasClock ? { time, duration, ad } : ad ? { ad: true } : null;
+    return { clock, player, hive };
   };
 
   const run = (action) => {
@@ -19,39 +65,23 @@
     }
   };
 
-  const contentClock = (player) => {
-    const timeline = player?.timeline?.info;
-    if (!Number.isFinite(timeline?.playheadPositionMs) || !Number.isFinite(timeline?.programDurationMs)) return null;
-    const ad = timeline.isAd === true || player.interstitials?.isPlaying === true ||
-      player.state?.interstitials?.isPlaying === true ||
-      !!document.querySelector('[data-testid="ad-countdown"], .btm-media-player-ads-playing');
-    return { time: timeline.playheadPositionMs / 1000, duration: timeline.programDurationMs / 1000, ad };
-  };
-
-  window.addEventListener('marathon-skipper:disney-forward', (event) => {
-    const video = event.composedPath()[0];
-    if (!(video instanceof HTMLVideoElement)) return;
-    const { player } = getPlayer(event, video);
-    const clock = contentClock(player);
-    if (!clock) return;
-    const target = Math.min(Math.round((clock.time + 90) * 1000), Math.floor(clock.duration * 1000 - 1000));
-    const available = !clock.ad && target > clock.time * 1000;
-    video.dispatchEvent(new CustomEvent('marathon-skipper:disney-forward-result', { detail: available }));
-    if (available && event.detail === true) run(() => player.seek(target));
-  });
-
   window.addEventListener('marathon-skipper:disney-marker', (event) => {
-    const video = event.composedPath()[0];
+    const path = event.composedPath();
+    const [video] = path;
     if (!(video instanceof HTMLVideoElement) || typeof event.detail !== 'string') return;
-    const { player, hive } = getPlayer(event, video);
-    if (!hive) return;
-    const clock = contentClock(player);
+    const state = playerState(path, video);
+    const { clock, player, hive } = state || {};
     let result = null;
-    if (event.detail === 'clock') result = clock;
-    else if (event.detail === 'pause' && typeof player?.pause === 'function') result = run(() => player.pause());
-    else if (clock && !clock.ad && event.detail.startsWith('seek:')) {
-      const time = Number(event.detail.slice(5));
-      if (Number.isFinite(time) && time >= 0 && time <= clock.duration) result = run(() => player.seek(Math.round(time * 1000)));
+    if (event.detail === 'clock') result = clock ?? null;
+    else if (clock && !clock.ad) {
+      if (event.detail === 'pause') result = run(() => typeof player?.pause === 'function' ? player.pause() : video.pause());
+      else if (event.detail.startsWith('seek:')) {
+        const time = Number(event.detail.slice(5));
+        if (Number.isFinite(time) && time >= 0 && time <= clock.duration) {
+          if (hive) result = typeof player?.seek === 'function' && run(() => player.seek(Math.round(time * 1000)));
+          else result = run(() => { video.currentTime = time; });
+        }
+      }
     }
     video.dispatchEvent(new CustomEvent('marathon-skipper:disney-marker-result', { detail: JSON.stringify(result) }));
   });

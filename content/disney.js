@@ -6,7 +6,7 @@
   const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
   const PLAY_PATH = /^(\/(?:(?<locale>[a-z]{2}-[a-z]{2})\/)?(?:play|video)\/)(?<id>[a-f0-9-]+)(?:\/|$)/i;
   const HUD_NEXT = ['button.play-next.control',
-    'button:is([aria-label="Nächste Folge abspielen" i], [aria-label="Play Next Episode" i])'];
+    ':is(button, [role="button"]):is([aria-label="Nächste Folge abspielen" i], [aria-label="Play Next Episode" i])'];
   const NATIVE_NEXT = [...HUD_NEXT, '[data-testid="next-episode-button"]', '[data-testid="up-next-play-button"]'];
   const SKIP_TYPES_BY_ID = new Map([
     ['skip-intro-button', 'intro'], ['skip-recap-button', 'recap'],
@@ -19,10 +19,12 @@
   const UP_NEXT_LABEL = /^(als n[äa]chstes|up next|à suivre)$/i;
   const UP_NEXT_ACTION = /^(weiter|fortsetzen|n[äa]chste folge(?: abspielen)?|(?:play )?next episode|watch next|continue)$/i;
   const NATIVE_COUNTDOWN = '.end-card-header__countdown-text';
+  const PORTAL_TIMELINE = '.progress-bar__seekable-range[role="slider"]';
   const getPlay = () => {
     const match = location.pathname.match(PLAY_PATH);
     return match && UUID.test(match.groups.id) ? match : null;
   };
+  const mediaBindings = new WeakMap();
   let catalogLookup = null;
 
   const markerAction = (video, action) => {
@@ -35,6 +37,29 @@
     video.dispatchEvent(new CustomEvent('marathon-skipper:disney-marker', { detail: action, bubbles: true, composed: true }));
     video.removeEventListener(replyType, reply);
     return result;
+  };
+
+  const playbackClock = (video) => markerAction(video, 'clock') ?? null;
+
+  const episodeToken = (video) => {
+    const id = getPlay()?.groups.id.toLowerCase();
+    if (!id || !video?.isConnected || !video.readyState) return null;
+    const clock = playbackClock(video);
+    if (!clock) return null;
+    let media = mediaBindings.get(video);
+    if (!media) {
+      media = { revision: 0 };
+      mediaBindings.set(video, media);
+      for (const event of ['emptied', 'loadedmetadata']) video.addEventListener(event, () => { media.revision++; });
+    }
+    const { currentSrc, srcObject } = video;
+    const previous = media.episode;
+    const unchanged = previous?.currentSrc === currentSrc && previous?.srcObject === srcObject && previous?.revision === media.revision;
+    // Bei einer SPA-Navigation kann das alte Video bis zum nächsten Medienwechsel sichtbar bleiben.
+    if (unchanged && previous.id !== id) return null;
+    if (clock.ad) return unchanged ? previous.id : null;
+    media.episode = { id, currentSrc, srcObject, revision: media.revision };
+    return id;
   };
 
   const identify = async () => {
@@ -85,12 +110,11 @@
     }
 
     // Beim Portal-Player sind Video und Bedienoberfläche Geschwister im selben Player-Mount.
-    const root = chain[mountIndex + 1];
+    const root = chain.slice(mountIndex + 1).find((node) => !node.matches('slot'));
     const videoBox = rect(video);
     if (!root || root === document.body || root === document.documentElement || !videoBox) return null;
-    const videos = MS.queryAll('video', DEEP).filter((node) => node.readyState > 0 && contains(root, node) && rect(node));
     const owners = MS.queryAll('disney-web-player-ui', DEEP).filter((node) => contains(root, node));
-    if (videos.length !== 1 || videos[0] !== video || owners.length !== 1) return null;
+    if (owners.length !== 1) return null;
 
     const [ui] = owners;
     const x = (Math.max(0, videoBox.left) + Math.min(innerWidth, videoBox.right)) / 2;
@@ -115,7 +139,7 @@
   };
 
   const next = ({ episodeId, nextEpisodeId }, video, stillCurrent = () => true, onRequest) => {
-    const current = () => getPlay()?.groups.id.toLowerCase() === episodeId && stillCurrent();
+    const current = () => episodeToken(video) === episodeId && stillCurrent();
     if (!UUID.test(nextEpisodeId) || nextEpisodeId === episodeId || !current()) return false;
     const scope = nextScope(video);
     if (!scope) return false;
@@ -131,21 +155,14 @@
   };
 
   const forward = (video, apply) => {
-    let available;
-    const reply = (event) => { available = event.detail; };
-    const replyType = 'marathon-skipper:disney-forward-result';
-    video.addEventListener(replyType, reply, { once: true });
-    video.dispatchEvent(new CustomEvent('marathon-skipper:disney-forward', { detail: apply, bubbles: true, composed: true }));
-    video.removeEventListener(replyType, reply);
-    return typeof available === 'boolean' ? available : undefined;
+    if (!episodeToken(video)) return false;
+    const clock = playbackClock(video);
+    if (!clock || clock.ad) return false;
+    const target = Math.min(clock.time + 90, clock.duration - 1);
+    return target > clock.time && (!apply || seekMarkedTime(video, target));
   };
 
-  const seekMarkedTime = (video, time) => {
-    const result = markerAction(video, `seek:${time}`);
-    if (result !== undefined) return result === true;
-    MS.seekVideo(video, time);
-    return true;
-  };
+  const seekMarkedTime = (video, time) => !!episodeToken(video) && markerAction(video, `seek:${time}`) === true;
 
   const skipType = (control, chain) => {
     for (const node of chain) {
@@ -183,14 +200,18 @@
       .map((video) => ({ video, box: rect(video) }))
       .filter(({ box }) => box)
       .sort((a, b) => b.box.width * b.box.height - a.box.width * a.box.height);
-    const video = players[0]?.video;
-    const scope = video && nextScope(video);
-    if (!scope || markerAction(video, 'clock')?.ad) return [];
-
-    const owned = actions.filter(({ el }) => contains(scope.ui || scope.root, el));
-    // Prefer the actual button in the shadow tree over its wrapping component.
-    return owned.filter(({ el }) => !owned.some(({ el: member }) => member !== el && contains(el, member) &&
-      member.matches(SKIP_CONTROL))).map((action) => ({ ...action, video }));
+    for (const { video } of players) {
+      if (!episodeToken(video) || playbackClock(video)?.ad !== false) continue;
+      const scope = nextScope(video);
+      if (!scope) continue;
+      const owned = actions.filter(({ el }) => contains(scope.ui || scope.root, el));
+      if (owned.length) {
+        // Prefer the actual button in the shadow tree over its wrapping component.
+        return owned.filter(({ el }) => !owned.some(({ el: member }) => member !== el && contains(el, member) &&
+          member.matches(SKIP_CONTROL))).map((action) => ({ ...action, video }));
+      }
+    }
+    return [];
   };
 
   MS.watchButtons('disney', autoSkipControls, 500);
@@ -198,22 +219,27 @@
   MS.registerService({
     service: 'disney',
     markers: {
-      timeline: '[data-testid="progress-bar"], progress-bar, .progress-bar__track, .progress-bar__slider',
-      episodeToken: () => getPlay()?.groups.id.toLowerCase() || null,
+      timeline: `${PORTAL_TIMELINE}, [data-testid="progress-bar"], progress-bar, .progress-bar__track, .progress-bar__slider`,
+      episodeToken,
       identify,
-      clock: (video) => {
-        const clock = markerAction(video, 'clock');
-        return clock === undefined ? { time: video.currentTime, duration: video.duration } : clock;
-      },
+      clock: playbackClock,
       seek: seekMarkedTime,
-      pause: (video) => {
-        if (markerAction(video, 'pause') !== true) video.pause();
+      pause: (video) => !!episodeToken(video) && markerAction(video, 'pause') === true,
+      ownsSkipControl: (video, control) => {
+        const scope = nextScope(video);
+        return !!scope && MS.playerGeometry.contains(scope.ui || scope.root, control);
+      },
+      nativeIntroScope: (control) => {
+        const candidate = autoSkipControls().find(({ el }) => el === control);
+        const key = candidate && episodeToken(candidate.video);
+        return key ? { key, video: candidate.video } : null;
       },
       next,
       nextCue,
     },
     playerControls: {
       isPlayer,
+      acceptVideo: (video) => !!episodeToken(video),
       forward,
       playPause: [
         '[data-testid="play-pause-button"]',
@@ -223,7 +249,7 @@
       toolbar: [
         '[data-testid="player-controls"], .controls__footer',
         '.overlay__controls:not(:has(.controls__footer, [data-testid="player-controls"]))',
-        '.progress-bar__seekable-range[role="slider"]',
+        PORTAL_TIMELINE,
       ].join(', '),
     },
     nextButtons: [
@@ -231,7 +257,10 @@
       'button[aria-label="Next Episode"]',
       'button[aria-label="Nächste Folge"]',
     ],
+    playbackClock,
+    seek: seekMarkedTime,
     manualNextScope: (video) => {
+      if (!episodeToken(video)) return null;
       const scope = nextScope(video);
       if (!scope) return null;
       return {

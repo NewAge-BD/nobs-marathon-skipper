@@ -10,14 +10,17 @@
   const originalSet = MediaSession.prototype.setActionHandler;
   const siteHandlers = new Map();
 
-  const runDefault = (action) => {
+  const runDefault = (action, selected) => {
     const handler = siteHandlers.get(action);
     if (handler) {
       handler({ action });
       return;
     }
     if (action === 'play' || action === 'pause') {
-      const video = [...document.querySelectorAll('video')].find((v) => v.readyState > 0);
+      const visible = selected ? [] : [...document.querySelectorAll('video')].filter((video) =>
+        video.readyState > 0 && video.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+        video.getBoundingClientRect().width > 0);
+      const video = selected || (visible.length === 1 ? visible[0] : null);
       if (!video) return;
       if (action === 'play') video.play().catch(() => {});
       else video.pause();
@@ -52,5 +55,9 @@
   }
 
   // core.js fordert das Standardverhalten an (z. B. Belegung "Play/Pause" oder "Standard").
-  window.addEventListener('marathon-skipper:media-default', (event) => runDefault(String(event.detail)));
+  window.addEventListener('marathon-skipper:media-default', (event) => {
+    const action = String(event.detail);
+    const video = event.composedPath()[0];
+    if (Object.hasOwn(OWN, action) && video instanceof HTMLVideoElement) runDefault(action, video);
+  });
 })();

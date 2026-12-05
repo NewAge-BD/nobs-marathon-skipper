@@ -5,10 +5,24 @@
   const adSelector = '[data-uia="ads-info-text"], [data-uia="ad-countdown"], [data-uia="pause-ad"], .ad-countdown';
   const cache = new Map();
   const idOf = (value) => /^\d{1,12}$/.test(String(value ?? '')) ? String(value) : null;
+  const sequenceOf = (value) => {
+    const number = Number(value);
+    return Number.isSafeInteger(number) && number > 0 ? number : null;
+  };
+  const playerRoot = (node) => node.closest('[data-uia="player"]') || node.closest('.watch-video');
+
+  const isSoleVisibleVideo = (video, container, root) => {
+    const candidates = [...container.querySelectorAll('video')].filter((candidate) =>
+      playerRoot(candidate) === root && candidate.readyState > 0 &&
+      candidate.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+      candidate.getClientRects().length);
+    return candidates.length === 1 && candidates[0] === video;
+  };
 
   const readPlayback = (video) => {
-    const root = video.closest('[data-uia="player"]') || video.closest('.watch-video');
-    if (!root || !/^\/watch\/\d+(?:\/|$)/.test(location.pathname)) return null;
+    const root = playerRoot(video);
+    const routeEpisodeId = location.pathname.match(/^\/watch\/(\d{1,12})(?:\/|$)/)?.[1];
+    if (!video.isConnected || !root || !routeEpisodeId) return null;
 
     const api = window.netflix?.appContext?.state?.playerApp?.getAPI?.()?.videoPlayer;
     const sessions = (api?.getAllPlayerSessionIds?.() || []).slice(0, 16)
@@ -16,10 +30,10 @@
       .filter((session) => idOf(session?.getMovieId?.()) && session.isReady?.() !== false)
       .map((session) => ({ session, element: session.getElement?.() }));
     let bound = sessions.filter(({ element }) => element === video);
-    if (!bound.length) bound = sessions.filter(({ element }) => element instanceof Element && element.contains(video));
-    if (!bound.length && sessions.length === 1 && !sessions[0].element &&
-        root.querySelectorAll('video').length === 1 &&
-        String(sessions[0].session.getMovieId()) === location.pathname.match(/^\/watch\/(\d+)/)?.[1]) {
+    if (!bound.length) bound = sessions.filter(({ element }) => element instanceof Element &&
+      element.contains(video) && isSoleVisibleVideo(video, element, root));
+    if (!bound.length && sessions.length === 1 && !sessions[0].element && isSoleVisibleVideo(video, root, root) &&
+        idOf(sessions[0].session.getMovieId()) === routeEpisodeId) {
       bound = sessions;
     }
     if (bound.length !== 1) return null;
@@ -45,18 +59,26 @@
     const episodes = [...show.seasons].sort((a, b) => a.seq - b.seq).flatMap((season) => {
       const seasonId = idOf(season.id ?? season.seq);
       if (!seasonId || !Array.isArray(season.episodes)) return [];
+      const seasonSequence = sequenceOf(season.seq);
       return [...season.episodes].sort((a, b) => a.seq - b.seq)
-        .map((episode) => ({ seasonId, episodeId: idOf(episode.id) }))
+        .map((episode) => ({ seasonId, seasonSequence, episodeId: idOf(episode.id), sequence: sequenceOf(episode.seq) }))
         .filter((episode) => episode.episodeId && episode.episodeId !== seriesId);
     });
     const index = episodes.findIndex((episode) => episode.episodeId === episodeId);
     if (index < 0 || episodes.findLastIndex((episode) => episode.episodeId === episodeId) !== index) return null;
-    const nextEpisodeId = episodes[index + 1]?.episodeId;
+    const current = episodes[index];
+    const next = episodes[index + 1];
+    const nextEpisodeId = next?.episodeId;
     const uniqueNext = nextEpisodeId && episodes.findIndex((episode) => episode.episodeId === nextEpisodeId) === index + 1 &&
       episodes.findLastIndex((episode) => episode.episodeId === nextEpisodeId) === index + 1;
+    const uniqueSequence = ({ seasonId, sequence }) => sequence !== null &&
+      episodes.filter((episode) => episode.seasonId === seasonId && episode.sequence === sequence).length === 1;
+    const adjacent = uniqueNext && uniqueSequence(current) && uniqueSequence(next) && (current.seasonId === next.seasonId
+      ? next.sequence === current.sequence + 1
+      : current.seasonSequence !== null && next.seasonSequence === current.seasonSequence + 1 && next.sequence === 1);
     return {
-      seriesId, seasonId: episodes[index].seasonId, episodeId,
-      ...(uniqueNext ? { nextEpisodeId } : {}),
+      seriesId, seasonId: current.seasonId, episodeId,
+      ...(adjacent ? { nextEpisodeId } : {}),
     };
   };
 
@@ -69,10 +91,11 @@
     const query = '/metadata?languages=en-US&movieid=' + episodeId;
     for (const version of new Set(versions)) {
       try {
-        const response = await fetch(version + query, { credentials: 'same-origin' });
+        const response = await fetch(version + query, { credentials: 'same-origin', signal: AbortSignal.timeout(6000) });
         if (!response.ok) continue;
         const data = await response.json();
-        if (data?.video) return data;
+        const video = data?.video;
+        if (video?.type === 'show' ? idOf(video.currentEpisode) === episodeId : idOf(video?.id) === episodeId) return data;
       } catch {
         // Wenn der CDN-Build umgestellt wurde, die nächste bekannte Route prüfen.
       }

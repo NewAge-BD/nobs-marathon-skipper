@@ -92,11 +92,17 @@
   const episodeOff = new Set();
   let episodeKey = null;
   let deepMode = false;
+  let playback;
+  const nativeClock = (video) => video && { time: video.currentTime, duration: video.duration };
+  const programClock = (video) => video && (playback ? playback.clock(video) : nativeClock(video));
+  const usableClock = (clock) => clock && !clock.ad && Number.isFinite(clock.time) &&
+    Number.isFinite(clock.duration) && clock.duration > 0;
 
   // Folgenkennung: Adresse plus Laufzeit, damit auch ein Wechsel ohne Adressänderung auffällt.
-  const currentEpisodeKey = () => {
-    const video = MS.findVideo(deepMode);
-    return `${location.pathname}|${video && Number.isFinite(video.duration) ? Math.round(video.duration) : '?'}`;
+  const currentEpisodeKey = (video = MS.findVideo(deepMode)) => {
+    const token = video && playback?.episodeToken?.(video);
+    const duration = programClock(video)?.duration;
+    return `${location.pathname}|${token || (Number.isFinite(duration) ? Math.round(duration) : '?')}`;
   };
 
   const episodeListeners = [];
@@ -185,11 +191,8 @@
     return found;
   };
 
-  // Das Video mit der längsten Laufzeit (Prime Video hält z. B. versteckte Trailer-Videos bereit).
-  MS.findVideo = (deep = false) =>
-    MS.queryAll('video', deep)
-      .filter((v) => v.readyState > 0 && Number.isFinite(v.duration))
-      .sort((a, b) => b.duration - a.duration)[0] || null;
+  MS.findVideo = (deep = false) => playback ? playback.selectVideo() :
+    visibleVideos(MS.queryAll('video', deep), (video) => Number.isFinite(video.duration))[0]?.video || null;
 
   const clickTarget = (el) =>
     el.matches('button, a, [role="button"]') ? el : el.querySelector('button, a, [role="button"]') || el;
@@ -276,9 +279,11 @@
   };
 
   // Merkt sich die Position vor einem automatischen Sprung.
-  MS.noteSkip = (type, timeBefore) => {
-    if (!Number.isFinite(timeBefore)) return false;
-    lastSkip = { type, time: timeBefore, at: Date.now(), episode: currentEpisodeKey() };
+  MS.noteSkip = (type, timeBefore, video = MS.findVideo(deepMode)) => {
+    const clock = programClock(video);
+    if (!usableClock(clock) || !Number.isFinite(timeBefore)) return false;
+    lastSkip = { type, time: timeBefore, at: Date.now(), episode: currentEpisodeKey(video), video,
+      src: video.currentSrc, srcObject: video.srcObject };
     return true;
   };
 
@@ -291,29 +296,28 @@
       MS.toast('undoNone');
       return;
     }
-    const { type, time, episode, undo } = lastSkip;
+    const { type, time, episode, undo, video, src, srcObject } = lastSkip;
     lastSkip = null;
     if (undo) {
       MS.toast(undo() ? 'undo' : 'undoNone');
       return;
     }
-    episodeOff.add(type);
-    const video = MS.findVideo(deepMode);
-
-    if (video && episode === currentEpisodeKey()) {
+    const stillCurrent = () => video && video === MS.findVideo(deepMode) && src === video.currentSrc &&
+      srcObject === video.srcObject && episode === currentEpisodeKey(video) && usableClock(programClock(video));
+    if (stillCurrent()) {
+      episodeOff.add(type);
       const target = Math.max(0, time);
       serviceSeek(video, target);
       MS.log('rückgängig: zurück auf', target, '– abgeschaltet für diese Folge:', type);
       MS.toast('undo', { message: 'player_undo_applied', skippedType: type });
       // Nachsehen, ob der Player den Sprung wirklich ausgeführt hat.
       setTimeout(() => {
-        if (Math.abs(video.currentTime - target) <= 3) return;
-        MS.log('Rücksprung hat nicht gewirkt, Position:', video.currentTime);
+        if (!stillCurrent() || Math.abs(programClock(video).time - target) <= 3) return;
+        MS.log('Rücksprung hat nicht gewirkt, Position:', programClock(video).time);
         MS.toast('undo', { message: 'player_undo_failed', skippedType: type });
       }, 900);
     } else {
-      // Folge hat inzwischen gewechselt (z. B. nach "Nächste Folge"): nur noch abschalten.
-      MS.log('rückgängig ohne Sprung (andere Folge) – abgeschaltet:', type);
+      MS.log('kein Rücksprung: Player oder Folge gewechselt');
       MS.toast('undo', { message: 'player_undo_unavailable', skippedType: type });
     }
   };
@@ -385,7 +389,8 @@
           );
         }
       }
-      candidates = candidates.filter((c) => MS.isVisible(c.el) && MS.canRunNativeSkip(service, c.type, c.el));
+      candidates = candidates.filter((c) => (c.isAvailable?.() ?? MS.isVisible(c.el)) &&
+        MS.canRunNativeSkip(service, c.type, c.el));
       const now = Date.now();
       const current = new Set(candidates.map((c) => c.el));
       for (const el of state.keys()) if (!current.has(el)) state.delete(el);
@@ -400,8 +405,9 @@
         entry.clickedAt = now;
         MS.log('klicke:', describe(clickTarget(el)));
         // Position vor dem Klick merken, damit "Rückgängig" zurückspringen kann.
+        const video = candidate.video || MS.findVideo(deepMode);
         const undoable = type !== 'stillWatching' &&
-          (candidate.noteSkip?.() ?? MS.noteSkip(type, (candidate.video || MS.findVideo(deepMode))?.currentTime));
+          (candidate.noteSkip?.() ?? MS.noteSkip(type, programClock(video)?.time, video));
         clickSkip(candidate);
         MS.record(type, { undoable });
       }
@@ -440,6 +446,20 @@
     const visible = el.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? MS.isVisible(el);
     return visible ? rect : null;
   };
+  const fullscreenRoot = () => {
+    let active = document.fullscreenElement;
+    while (active?.shadowRoot?.fullscreenElement) active = active.shadowRoot.fullscreenElement;
+    return active;
+  };
+  const visibleVideos = (nodes, acceptVideo) => {
+    const fullscreen = fullscreenRoot();
+    return nodes.filter((video) => video.tagName === 'VIDEO' && video.readyState > 0 &&
+      (!fullscreen || playerContains(fullscreen, video)))
+      .map((video) => ({ video, box: visiblePlayerRect(video) }))
+      .filter(({ video, box }) => box && acceptVideo?.(video) !== false)
+      .sort((a, b) => b.box.width * b.box.height - a.box.width * a.box.height ||
+        Number(a.video.paused) - Number(b.video.paused));
+  };
   const playerHit = (x, y, deep = false) => {
     let hit = document.elementFromPoint(x, y);
     while (deep && hit?.shadowRoot?.elementFromPoint) {
@@ -449,7 +469,8 @@
     }
     return hit;
   };
-  MS.playerGeometry = { ancestors: playerAncestors, contains: playerContains, rect: visiblePlayerRect, hit: playerHit };
+  MS.playerGeometry = { ancestors: playerAncestors, contains: playerContains, rect: visiblePlayerRect,
+    hit: playerHit, fullscreenRoot, visibleVideos };
 
   const wakeControls = (video, root = document.documentElement, deep = false) => {
     const box = video.getBoundingClientRect();
@@ -501,17 +522,19 @@
     return false;
   };
 
-  MS.watchForwardButton = ({ isPlayer, root, playPause, toolbar, forward }, seek, deep = false) => {
+  MS.watchForwardButton = ({ isPlayer, root, playPause, toolbar, forward, acceptVideo }, seek, deep = false) => {
     const selector = ['video', playPause, toolbar].filter(Boolean).join(', ');
-    const hasFiniteDuration = (video) => Number.isFinite(video.duration) && video.duration > 0;
     const forwardVideo = (video, apply) => {
-      if (!hasFiniteDuration(video)) return undefined;
-      const target = Math.min(video.currentTime + 90, video.duration - 1);
-      if (!(target > video.currentTime)) return false;
+      const clock = programClock(video);
+      if (clock?.ad) return false;
+      if (!usableClock(clock)) return undefined;
+      const target = Math.min(clock.time + 90, clock.duration - 1);
+      if (!(target > clock.time)) return false;
       if (apply) seek(video, target);
       return true;
     };
-    const runForward = (video, apply = false) => forward?.(video, apply) ?? forwardVideo(video, apply);
+    const runForward = (video, apply = false) => programClock(video)?.ad ? false :
+      (forward?.(video, apply) ?? forwardVideo(video, apply));
     const button = document.createElement('button');
     button.id = 'marathon-skipper-forward-90';
     button.type = 'button';
@@ -546,7 +569,7 @@
       event.stopPropagation();
       if (!active || active.path !== location.pathname) return;
       const { video } = active;
-      if (!video.isConnected || !video.readyState || !visiblePlayerRect(video) || runForward(video) !== true) return;
+      if (!video.isConnected || !visibleVideos([video], acceptVideo).length || runForward(video) !== true) return;
       MS.markerManualSeek?.();
       runForward(video, true);
     });
@@ -578,8 +601,7 @@
 
     const update = () => {
       if (isPlayer && !isPlayer()) return unmount();
-      let fullscreen = document.fullscreenElement;
-      while (fullscreen?.shadowRoot?.fullscreenElement) fullscreen = fullscreen.shadowRoot.fullscreenElement;
+      const fullscreen = fullscreenRoot();
       if (fullscreen?.tagName === 'VIDEO') return unmount();
 
       const nodes = MS.queryAll(selector, deep).filter((el) => !fullscreen || playerContains(fullscreen, el));
@@ -587,14 +609,9 @@
         .filter((el) => el.tagName !== 'VIDEO' && el !== button)
         .map((el) => ({ el, rect: visiblePlayerRect(el) }))
         .filter(({ rect }) => rect);
-      const videos = nodes
-        .filter((el) => el.tagName === 'VIDEO' && el.readyState > 0 && (forward || hasFiniteDuration(el)))
-        .map((video) => ({ video, rect: visiblePlayerRect(video) }))
-        .filter(({ rect }) => rect)
-        .sort((a, b) => b.rect.width * b.rect.height - a.rect.width * a.rect.height ||
-          Number(a.video.paused) - Number(b.video.paused));
+      const videos = visibleVideos(nodes, acceptVideo);
 
-      for (const { video, rect: videoRect } of videos) {
+      for (const { video, box: videoRect } of videos) {
         const nearbyControls = controls.filter(({ rect }) =>
           rect.left < videoRect.right && rect.right > videoRect.left &&
           rect.bottom > videoRect.top && rect.top < videoRect.bottom + 96);
@@ -655,47 +672,41 @@
   //   playerControls: Selektoren der Playersteuerung und optional Einschränkung auf Playerseiten
   MS.registerService = ({
     nextButtons, manualNextScope, seek = MS.seekVideo, segmentAt, deep = false, playerControls, service, markers,
+    playbackClock = markers?.clock, playbackSeek = seek, relayMediaKey,
   }) => {
-    serviceSeek = seek;
+    serviceSeek = playbackSeek;
     deepMode = deep;
-    if (playerControls) MS.watchForwardButton(playerControls, seek, deep);
-    if (service && markers) MS.watchMarkers(service, { isPlayer: playerControls?.isPlayer, ...markers }, seek, deep);
-    const seekBy = (video, delta) =>
-      seek(video, Math.min(Math.max(0, video.currentTime + delta), video.duration - 1));
-
-    const findNextPlayer = () => {
-      if (playerControls?.isPlayer?.() === false) return null;
-      let fullscreen = document.fullscreenElement;
-      while (fullscreen?.shadowRoot?.fullscreenElement) fullscreen = fullscreen.shadowRoot.fullscreenElement;
-      const candidates = MS.queryAll('video', deep)
-        .filter((video) => video.readyState > 0 && (!fullscreen || playerContains(fullscreen, video)))
-        .map((video) => ({ video, box: visiblePlayerRect(video) }))
-        .filter(({ box }) => box)
-        .sort((a, b) => b.box.width * b.box.height - a.box.width * a.box.height ||
-          Number(a.video.paused) - Number(b.video.paused));
-      for (const { video } of candidates) {
-        const scope = manualNextScope(video);
-        if (scope?.root) return { video, scope };
-      }
-      return null;
+    const acceptVideo = playerControls?.acceptVideo || (video => !!manualNextScope?.(video)?.root);
+    const selectVideo = () => playerControls?.isPlayer?.() === false ? null :
+      visibleVideos(MS.queryAll('video', deep), acceptVideo)[0]?.video || null;
+    playback = { clock: playbackClock || nativeClock, selectVideo, episodeToken: markers?.episodeToken };
+    if (playerControls) MS.watchForwardButton({ ...playerControls, acceptVideo }, playbackSeek, deep);
+    if (service && markers) MS.watchMarkers(service, { isPlayer: playerControls?.isPlayer, acceptVideo, ...markers }, seek, deep);
+    const seekBy = (video, delta) => {
+      const clock = programClock(video);
+      if (!usableClock(clock)) return false;
+      const target = Math.min(Math.max(0, clock.time + delta), Math.max(0, clock.duration - 1));
+      if (delta > 0 ? target <= clock.time : target >= clock.time) return false;
+      return playbackSeek(video, target) !== false;
     };
 
     let nextPending = false;
     const nextEpisode = async () => {
       if (nextPending) return;
-      const player = findNextPlayer();
-      if (!player) return;
-      const { video, scope: { root, accept, wake, nextLink, seek: seekEnd = seek } } = player;
+      const video = selectVideo();
+      const scope = video && manualNextScope?.(video);
+      if (!scope?.root) return;
+      const { root, accept, wake, nextLink, seek: seekEnd = playbackSeek } = scope;
       const { currentSrc, srcObject } = video;
       const path = location.pathname;
       const token = markers?.episodeToken?.(video);
-      const readClock = () => markers?.clock?.(video) ?? { time: video.currentTime, duration: video.duration };
+      const readClock = () => programClock(video);
       let interrupted = false;
       const interrupt = () => { interrupted = true; };
       const stillCurrent = () => !interrupted && video.isConnected && root.isConnected && playerContains(root, video) &&
         playerControls?.isPlayer?.() !== false && location.pathname === path && video.currentSrc === currentSrc &&
         video.srcObject === srcObject && (!token || markers.episodeToken(video) === token) &&
-        !!visiblePlayerRect(video) && !readClock().ad;
+        !!visiblePlayerRect(video) && acceptVideo(video) && usableClock(readClock());
       if (!stillCurrent()) return;
 
       nextPending = true;
@@ -725,6 +736,9 @@
     // Sichtbaren Skip-Button klicken (unabhängig von den Auto-Skip-Schaltern), sonst ans Ende des
     // Abschnitts laut Zeitmarken, sonst um die lange Spulzeit vorspulen.
     const skipSegment = () => {
+      const video = selectVideo();
+      const clock = programClock(video);
+      if (!usableClock(clock)) return;
       const button = detectors
         .flatMap((detect) => {
           try {
@@ -733,25 +747,24 @@
             return [];
           }
         })
-        .find((c) => MS.isVisible(c.el));
+        .find((c) => c.type !== 'stillWatching' &&
+          (!c.video || c.video === video) && MS.isVisible(c.el));
       if (button) {
+        const undoable = button.noteSkip?.() ?? MS.noteSkip(button.type, clock.time, video);
         clickSkip(button);
-        MS.record(button.type);
+        MS.record(button.type, { undoable });
         return;
       }
-      const video = MS.findVideo(deep);
-      if (!video) return;
-      const segment = segmentAt?.(video.currentTime);
+      const segment = segmentAt?.(clock.time, video);
       if (segment) {
-        MS.noteSkip('skip', video.currentTime);
+        MS.noteSkip(segment.type, clock.time, video);
         const confirm = MS.observeAutoSkip?.(segment.type, { video, target: segment.end });
-        seek(video, segment.end);
+        if (playbackSeek(video, segment.end) === false) return;
         confirm?.();
         MS.toast('skip', { undoable: true });
         return;
       }
-      seekBy(video, Number(settings.seekLong) || 85);
-      MS.toast('fwdLong');
+      if (seekBy(video, Number(settings.seekLong) || 85)) MS.toast('fwdLong');
     };
 
     const runAction = (action, rawAction) => {
@@ -768,14 +781,14 @@
         MS.markerManualSeek?.();
         return skipSegment();
       }
-      const video = MS.findVideo(deep);
-      if (!video) return;
+      const video = selectVideo();
+      if (!video || programClock(video)?.ad) return;
       switch (action) {
         case 'default':
-          defaultAction(rawAction || (video.paused ? 'play' : 'pause'));
+          defaultAction(video, rawAction || (video.paused ? 'play' : 'pause'));
           break;
         case 'playPause':
-          defaultAction(video.paused ? 'play' : 'pause');
+          defaultAction(video, video.paused ? 'play' : 'pause');
           break;
         case 'fwdShort':
         case 'fwdLong':
@@ -783,51 +796,68 @@
         case 'backLong': {
           MS.markerManualSeek?.();
           const seconds = Number(action.endsWith('Long') ? settings.seekLong : settings.seekShort) || 10;
-          seekBy(video, action.startsWith('back') ? -seconds : seconds);
-          MS.toast(action);
+          if (seekBy(video, action.startsWith('back') ? -seconds : seconds)) MS.toast(action);
           break;
         }
       }
     };
 
     // Standardverhalten übernimmt content/mediakeys-main.js im Seitenkontext.
-    const defaultAction = (rawAction) =>
-      window.dispatchEvent(new CustomEvent('marathon-skipper:media-default', { detail: rawAction }));
+    const defaultAction = (video, rawAction) =>
+      video.dispatchEvent(new CustomEvent('marathon-skipper:media-default', { detail: rawAction, bubbles: true, composed: true }));
 
     // Einfach- und Doppeldruck unterscheiden. Ist kein Doppeldruck belegt, sofort auslösen.
     const pending = {};
     const handleKey = (key, rawAction) => {
+      const video = selectVideo();
+      if (!video || !usableClock(programClock(video))) return false;
       const single = settings[`key_${key}_single`];
       const double = settings[`key_${key}_double`];
-      if (!double || double === 'none') return runAction(single, rawAction);
-      if (pending[key]) {
-        clearTimeout(pending[key]);
-        pending[key] = null;
-        return runAction(double, rawAction);
-      }
-      pending[key] = setTimeout(() => {
-        pending[key] = null;
+      if (!double || double === 'none') {
         runAction(single, rawAction);
+        return true;
+      }
+      const { currentSrc, srcObject } = video;
+      const episode = currentEpisodeKey(video);
+      const stillCurrent = () => video === selectVideo() && video.currentSrc === currentSrc &&
+        video.srcObject === srcObject && currentEpisodeKey(video) === episode && usableClock(programClock(video));
+      const previous = pending[key];
+      if (previous) {
+        clearTimeout(previous.timer);
+        pending[key] = null;
+        if (previous.stillCurrent()) {
+          runAction(double, rawAction);
+          return true;
+        }
+      }
+      const timer = setTimeout(() => {
+        pending[key] = null;
+        if (stillCurrent()) runAction(single, rawAction);
       }, Math.max(150, Number(settings.doublePressMs) || 400));
+      pending[key] = { timer, stillCurrent };
+      return true;
     };
+
+    const validMediaKey = (key, rawAction) => (key === 'prev' && rawAction === 'previoustrack') ||
+      (key === 'next' && rawAction === 'nexttrack') || (key === 'play' && ['play', 'pause'].includes(rawAction));
+    MS.handleMediaKey = (key, rawAction) => settings.mediaKeys && validMediaKey(key, rawAction) && handleKey(key, rawAction);
 
     // Medientasten über die Media Session (Weg über Windows, funktioniert auch aus Spielen heraus).
     window.addEventListener('marathon-skipper:mediakey', (event) => {
       if (!settings.mediaKeys) return; // nicht abbrechen → Seite verhält sich normal
       const [key, rawAction] = String(event.detail).split('|');
-      if (!['prev', 'play', 'next'].includes(key)) return;
-      event.preventDefault();
-      handleKey(key, rawAction);
+      if (!validMediaKey(key, rawAction)) return;
+      if (MS.handleMediaKey(key, rawAction) || relayMediaKey?.(key, rawAction)) event.preventDefault();
     });
 
     // Kurzbefehle aus dem Service Worker (Alt+Shift+N und die frei belegbaren Tasten-Befehle).
-    chrome.runtime.onMessage.addListener((message) => {
-      if (message?.type !== 'command') return;
+    chrome.runtime.onMessage.addListener((message, sender) => {
+      if (sender.id !== chrome.runtime.id || message?.type !== 'command' || !selectVideo()) return;
       if (message.command === 'next-episode') {
         void nextEpisode();
       } else if (message.command === 'undo-skip') {
         MS.undo();
-      } else if (message.command.startsWith('media-')) {
+      } else if (typeof message.command === 'string' && /^media-(prev|play|next)$/.test(message.command)) {
         handleKey(message.command.slice(6));
       }
     });

@@ -42,7 +42,7 @@ The popup lets you assign separate actions to single and double presses of **Pre
 | Next | Skip the current segment |
 | Next, twice | Go to the next episode |
 
-The segment action uses a visible skip button. If there is none, it can use a known Crunchyroll segment or jump forward by the configured long seek interval. Short and long seek intervals default to 10 and 85 seconds. When you assign a double-press action, a single press waits for the double-press window, which defaults to 400 ms.
+The segment action uses a skip button in the active player or a known segment on Netflix or Crunchyroll. If neither is available, it jumps forward by the configured long seek interval. Short and long seek intervals default to 10 and 85 seconds. When you assign a double-press action, a single press waits for the double-press window, which defaults to 400 ms.
 
 ## Privacy
 

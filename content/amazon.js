@@ -1,25 +1,19 @@
 (() => {
   const MS = globalThis.MarathonSkipper;
 
-  // Prime Video vergibt neben den atvwebplayersdk-Klassen zufällige Kurzklassen und ändert sie
-  // gelegentlich. Darum zusätzlich die Erkennung über den Button-Text.
   const SKIP_TEXT = /überspringen|skip|passer|saltar|salta|ignorar/i;
-  const EPISODE_HINT = /folge|episode|staffel|season|épisode|episodio|\bS\d+\b|\b[EF]\d+\b/i;
+  const AD_TEXT = /(?:^|[^\p{L}\p{N}])(?:ads?|advertisements?|werbung|anzeigen?|publicité|anuncios?|pubblicità)(?=$|[^\p{L}\p{N}])/iu;
+  const SKIP_BUTTON = 'button, [role="button"], a[href="#"]';
   const NATIVE_SKIP_CONTROL = '.atvwebplayersdk-skipelement-button, [class*="skipelement"]';
+  const NEXT_UP_CONTROL = '.atvwebplayersdk-nextupcard-button, [class*="nextupcard-button"]';
 
   const PLAYER_ROOT = '.atvwebplayersdk-player-container';
-  const MODERN_PLAYER_ROOT = '.dv-player-fullscreen';
-  const playerRoot = () => document.querySelector(PLAYER_ROOT) || document.body;
-
-  // Läuft gerade eine Serienfolge? Prime Video zeigt darüber "S1 F3 – Titel" an.
-  const isSeries = () =>
-    [...document.querySelectorAll('[class*="atvwebplayersdk-subtitle"], [class*="atvwebplayersdk-title"]')].some((el) =>
-      EPISODE_HINT.test(el.textContent || ''),
-    );
+  const MODERN_PLAYER_ROOT = '#dv-web-player, .dv-player-fullscreen';
+  const PLAYER_ROOTS = `${MODERN_PLAYER_ROOT}, ${PLAYER_ROOT}`;
 
   const TIMELINE = [
     '.atvwebplayersdk-seekbar-range',
-    '.dv-player-fullscreen input[type="range"]:is([aria-label="Seek" i], [aria-label="Spulen" i], [aria-label="Wiedergabeposition" i])',
+    `:is(${MODERN_PLAYER_ROOT}) input[type="range"]:is([aria-label="Seek" i], [aria-label="Spulen" i], [aria-label="Wiedergabeposition" i])`,
     '.atvwebplayersdk-seekbar-container[role="slider"], .atvwebplayersdk-seekbar-container :is([role="slider"], input[type="range"])',
   ].join(', ');
   const EPISODE_LABEL = /\b(?:s(?:taffel|eason|aison|tagione)?|t(?:emporada)?)\s*(\d+)\s*[:.,-]?\s*(?:e(?:pisode|pisodio)?|f(?:olge)?|o(?:dcinek)?|é(?:pisode)?)\s*(\d+)/i;
@@ -33,7 +27,7 @@
     '.atvwebplayersdk-nexttitle-button',
     '[class*="nexttitle-button"]',
   ];
-  const AD_SELECTOR = '.atvwebplayersdk-ad-timer-countdown, .atvwebplayersdk-ad-timer-remaining-time';
+  const AD_SELECTOR = '.atvwebplayersdk-ad-timer-countdown, .atvwebplayersdk-ad-timer-remaining-time, [data-testid="ad-countdown"]';
   const DATA_SCRIPT = '#dv-web-page-hydration-data';
   const catalogues = new Map();
   let inlineData;
@@ -128,12 +122,36 @@
     return request;
   };
 
-  const markerScope = (video) => video?.closest(MODERN_PLAYER_ROOT) || video?.closest(PLAYER_ROOT);
-  const markerAd = (root) => [...root.querySelectorAll(AD_SELECTOR)].some((node) =>
-    node.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+  const markerScope = (node) => node?.closest(MODERN_PLAYER_ROOT) || node?.closest(PLAYER_ROOT);
+  const controlsIn = (root, selector) => [...root.querySelectorAll(selector)].filter((element) => markerScope(element) === root);
+  const markerAd = (root) => controlsIn(root, AD_SELECTOR).some(MS.playerGeometry.rect);
+
+  const activePrimeVideo = () => {
+    const fullscreen = document.fullscreenElement;
+    const candidates = [...document.querySelectorAll('video')].flatMap((video) => {
+      const root = markerScope(video);
+      if (!root || !video.readyState || (fullscreen && !fullscreen.contains(video))) return [];
+      const box = MS.playerGeometry.rect(video);
+      if (!box) return [];
+      const left = Math.max(0, box.left);
+      const right = Math.min(innerWidth, box.right);
+      const top = Math.max(0, box.top);
+      const bottom = Math.min(innerHeight, box.bottom);
+      const hit = MS.playerGeometry.hit((left + right) / 2, (top + bottom) / 2);
+      return [{ video, exposed: hit === video, foreground: root.contains(hit), area: (right - left) * (bottom - top) }];
+    });
+    candidates.sort((a, b) => Number(b.foreground) - Number(a.foreground) || b.area - a.area ||
+      Number(b.exposed) - Number(a.exposed) || Number(a.video.paused) - Number(b.video.paused));
+    const [active, other] = candidates;
+    if (other && other.foreground === active.foreground && active.area === other.area && active.exposed === other.exposed &&
+        active.video.paused === other.video.paused) return null;
+    return active?.video ?? null;
+  };
+
   const markerMedia = new WeakMap();
   const markerPlaybackByVideo = new WeakMap();
   const markerOwnerByRoot = new WeakMap();
+  const episodeByVideo = new WeakMap();
   const nativeForwardSeeks = new WeakMap();
   let markerRevision = 0;
   for (const type of ['emptied', 'loadedmetadata']) {
@@ -146,12 +164,13 @@
     const root = markerScope(video);
     const url = detailUrl(location.href);
     if (!root || !url || !video.isConnected || !video.readyState || !video.currentSrc) return null;
-    const { currentTime: time, currentSrc: source, duration } = video;
+    const { currentTime: time, currentSrc: source, srcObject, duration } = video;
     if (!Number.isFinite(duration) || duration <= 0 || !Number.isFinite(time)) return null;
 
     const generation = markerMedia.get(video) || 0;
     const prior = markerPlaybackByVideo.get(video);
-    const sameContext = prior?.root === root && prior.url.href === url.href && prior.source === source && prior.generation === generation;
+    const sameContext = prior?.root === root && prior.url.href === url.href && prior.source === source &&
+      prior.srcObject === srcObject && prior.generation === generation;
     const sameMedia = sameContext && prior.duration === duration;
     const now = performance.now();
     const maximumStep = (now - (prior?.at ?? now)) / 1000 * Math.max(1, video.playbackRate) + 1.5;
@@ -162,7 +181,7 @@
       return { ...prior, ad: true };
     }
 
-    const nodes = [...root.querySelectorAll('.atvwebplayersdk-subtitle-text, .atvwebplayersdk-episode-info')]
+    const nodes = controlsIn(root, '.atvwebplayersdk-subtitle-text, .atvwebplayersdk-episode-info')
       .filter((node) => node.textContent?.trim());
     if (!nodes.length) {
       // Prime removes the episode header with the controls. Reuse it only while the same program clock continues.
@@ -200,7 +219,7 @@
     if (!sameMedia || !sameEpisode || time - prior.time > maximumStep) nativeForwardSeeks.delete(video);
     if (prior && !sameContext && sameEpisode && labels.every(({ node }) => prior.nodes.includes(node))) return null;
     const token = sameMedia && sameEpisode && !prior.suspended ? prior.token : `${++markerRevision}`;
-    const active = { url, root, source, duration, generation, nodes: labels.map(({ node }) => node), season, episode, token, time, at: now };
+    const active = { url, root, source, srcObject, duration, generation, nodes: labels.map(({ node }) => node), season, episode, token, time, at: now };
     markerPlaybackByVideo.set(video, active);
     return active;
   };
@@ -221,16 +240,18 @@
     const entry = uniqueEpisode(catalogue, active.episode);
     if (!entry) return null;
     const next = uniqueEpisode(catalogue, active.episode + 1);
-    return {
+    const marked = {
       active, catalogue, next,
       identity: {
         seriesId: catalogue.seriesId, seasonId: catalogue.seasonId, episodeId: entry.episodeId,
         ...(next && next.episodeId !== entry.episodeId ? { nextEpisodeId: next.episodeId } : {}),
       },
     };
+    episodeByVideo.set(video, marked);
+    return marked;
   };
 
-  const matchesNextEpisode = (target, node, nextEpisode, nextSeason) => {
+  const matchesNextEpisode = (target, node, nextEpisode, nextSeason, requireEvidence = false) => {
     const card = node.closest('.atvwebplayersdk-nextupcard-wrapper, .atvwebplayersdk-nextupcard-container');
     const candidates = [...new Set([target, node, card].filter(Boolean))];
     const ids = candidates.map((control) => control.getAttribute('data-next-episode-id')).filter(Boolean);
@@ -247,8 +268,9 @@
     const coordinates = descriptions.flatMap((label) => [...label.matchAll(EPISODE_LABELS)]);
     if (coordinates.some((label) => Number(label[1]) !== nextSeason || Number(label[2]) !== nextEpisode.number)) return false;
     // A Next Up card can also promote another title. Check its destination or episode before clicking it.
-    return !!(ids.length || coordinates.length || node.matches(NEXT_EPISODE_BUTTON) ||
-      descriptions.some((label) => NEXT_EPISODE_TEXT.test(label)));
+    const dedicated = target.matches(NEXT_EPISODE_BUTTON) || node.matches(NEXT_EPISODE_BUTTON);
+    const named = !target.closest(NEXT_UP_CONTROL) && descriptions.some((label) => NEXT_EPISODE_TEXT.test(label));
+    return !!(ids.length || coordinates.length || (!requireEvidence && (dedicated || named)));
   };
 
   // The modern player can attach its toolbar in response to Tab on its own container.
@@ -284,7 +306,10 @@
     });
   };
 
-  const ownsSkipControl = (video, control) => !!control?.isConnected && !!markerScope(video)?.contains(control);
+  const ownsSkipControl = (video, control) => {
+    const root = markerScope(video);
+    return !!root && !!control?.isConnected && markerScope(control) === root && video === activePrimeVideo();
+  };
   const noteNativeSkip = (video, type, clock, control) => {
     if (!ownsSkipControl(video, control) || (type === 'credits' && !control.closest(NATIVE_SKIP_CONTROL))) return;
     const active = markerPlayback(video);
@@ -293,41 +318,67 @@
     nativeForwardSeeks.set(video, { token: active.token, start: clock.time, until: performance.now() + 1800 });
   };
 
+  const seekPrime = (video, time) => {
+    const root = markerScope(video);
+    if (!root || video !== activePrimeVideo() || markerAd(root) || !Number.isFinite(video.duration) ||
+        !Number.isFinite(time) || time < 0 || time >= video.duration) return false;
+    const active = markerPlayback(video);
+    MS.seekVideo(video, time);
+    if (active) {
+      active.time = video.currentTime;
+      active.at = performance.now();
+    }
+    return true;
+  };
+
+  const forward = (video, apply) => {
+    const root = markerScope(video);
+    if (!root || video !== activePrimeVideo() || markerAd(root) || !Number.isFinite(video.duration)) return false;
+    const target = Math.min(video.currentTime + 90, video.duration - 1);
+    return target > video.currentTime && (!apply || seekPrime(video, target));
+  };
+
   MS.watchButtons('prime', () => {
-    if (!document.querySelector('video')) return [];
-    const root = playerRoot();
-    const out = [];
-    const add = (el) => {
-      if (!out.some((c) => c.el === el)) out.push({ el, type: MS.classify(el.textContent) || 'intro' });
-    };
-
-    // 1. Bekannte Klassen
-    root.querySelectorAll(NATIVE_SKIP_CONTROL).forEach(add);
-
-    // 2. Rückfallebene: alles Klickbare im Player, dessen kurzer Text nach Überspringen klingt
-    root.querySelectorAll('button, [role="button"], a[href="#"], div[class*="skip"]').forEach((el) => {
-      const text = (el.textContent || '').trim();
-      if (text.length <= 40 && SKIP_TEXT.test(text)) add(el);
+    const video = activePrimeVideo();
+    const root = markerScope(video);
+    if (!root || markerAd(root)) return [];
+    const visibleControl = (el) => MS.playerGeometry.rect(el) && !el.closest(':disabled, [disabled], [aria-disabled="true" i], [inert]');
+    const skips = controlsIn(root, `${NATIVE_SKIP_CONTROL}, ${SKIP_BUTTON}`).flatMap((node) => {
+      const el = node.matches(SKIP_BUTTON) ? node : node.querySelector(SKIP_BUTTON) || node;
+      if (!visibleControl(el) || el.closest(NEXT_UP_CONTROL)) return [];
+      const labels = [el.getAttribute('aria-label'), node.getAttribute('aria-label'), el.textContent, node.textContent]
+        .map((label) => label?.trim()).filter(Boolean);
+      if (labels.some((label) => AD_TEXT.test(label))) return [];
+      const types = new Set(labels.filter((label) => node.matches(NATIVE_SKIP_CONTROL) ||
+        (label.length <= 80 && SKIP_TEXT.test(label))).map(MS.classify).filter(Boolean));
+      return types.size === 1 ? [{ el, video, type: [...types][0] }] : [];
     });
-
-    // 3. "Als Nächstes"-Karte im Abspann. Nur klicken, wenn eine Serienfolge läuft oder die Karte
-    //    selbst nach einer Folge aussieht – bei Filmen steht dort eine Empfehlung.
-    root.querySelectorAll('.atvwebplayersdk-nextupcard-button, [class*="nextupcard-button"]').forEach((el) => {
-      const card = el.closest('[class*="nextupcard"]:not([class*="nextupcard-button"])') || el.parentElement;
-      const text = `${card?.textContent || ''} ${el.getAttribute('aria-label') || ''}`;
-      if (isSeries() || EPISODE_HINT.test(text)) out.push({ el, type: 'credits' });
-      else MS.log('Als-Nächstes-Karte übersprungen (sieht nicht nach Serie aus):', text.slice(0, 80));
-    });
-
-    return out;
+    const episode = episodeByVideo.get(video);
+    if (episode?.next && episode.active.token === markerPlayback(video)?.token) {
+      for (const node of controlsIn(root, NEXT_UP_CONTROL)) {
+        const el = node.matches(SKIP_BUTTON) ? node : node.querySelector(SKIP_BUTTON) || node;
+        if (visibleControl(el) && matchesNextEpisode(el, node, episode.next, episode.catalogue.seasonNumber, true)) {
+          skips.push({ el, video, type: 'credits' });
+        }
+      }
+    }
+    return skips;
   });
 
   MS.registerService({
     service: 'prime',
+    seek: seekPrime,
     markers: {
       timeline: TIMELINE,
       identify: async (video) => (await markedEpisode(video))?.identity ?? null,
-      episodeToken: (video) => markerPlayback(video || MS.findVideo())?.token ?? null,
+      episodeToken: (video) => video && video === activePrimeVideo() ? markerPlayback(video)?.token ?? null : null,
+      nativeIntroScope: (control) => {
+        const video = activePrimeVideo();
+        const playback = video && markerPlayback(video);
+        return playback && !playback.ad && ownsSkipControl(video, control)
+          ? { key: playback.token, video }
+          : null;
+      },
       ownsSkipControl,
       noteNativeSkip,
       clock: (video) => {
@@ -335,32 +386,39 @@
         if (!scope) return null;
         return { time: video.currentTime, duration: video.duration, ad: markerAd(scope) };
       },
-      seek: (video, time) => {
-        const active = markerPlayback(video);
-        if (!active || active.ad || !Number.isFinite(time) || time < 0 || !Number.isFinite(video.duration) || time >= video.duration) return false;
-        MS.seekVideo(video, time);
-        active.time = video.currentTime;
-        active.at = performance.now();
-        return true;
-      },
+      seek: (video, time) => !!markerPlayback(video) && seekPrime(video, time),
       next: nextMarkedEpisode,
     },
     playerControls: {
-      root: MODERN_PLAYER_ROOT,
+      isPlayer: () => !!activePrimeVideo(),
+      acceptVideo: (video) => video === activePrimeVideo(),
+      root: PLAYER_ROOTS,
+      forward,
       playPause: [
         '.atvwebplayersdk-playpause-button',
-        ':is(.dv-player-fullscreen, .atvwebplayersdk-player-container) button:is([aria-label="Play" i], [aria-label="Pause" i], [aria-label="Abspielen" i], [aria-label="Wiedergabe" i])',
+        `:is(${PLAYER_ROOTS}) button:is([aria-label="Play" i], [aria-label="Pause" i], [aria-label="Abspielen" i], [aria-label="Wiedergabe" i])`,
       ].join(', '),
       toolbar: [
         '.atvwebplayersdk-bottompanel-container, .atvwebplayersdk-player-controls, .atvwebplayersdk-seekbar-container',
-        '.dv-player-fullscreen input[type="range"]:is([aria-label="Seek" i], [aria-label="Spulen" i])',
+        TIMELINE,
       ].join(', '),
     },
     nextButtons: NEXT_BUTTONS,
     manualNextScope: (video) => {
       const root = markerScope(video);
-      if (!root) return null;
-      return { root, wake: root.matches(MODERN_PLAYER_ROOT) ? wakeModernControls : undefined };
+      if (!root || video !== activePrimeVideo() || markerAd(root)) return null;
+      return {
+        root,
+        wake: root.matches(MODERN_PLAYER_ROOT) ? wakeModernControls : undefined,
+        accept: (target, node) => {
+          if (!ownsSkipControl(video, target)) return false;
+          const episode = episodeByVideo.get(video);
+          if (episode?.next && episode.active.token === markerPlayback(video)?.token) {
+            return matchesNextEpisode(target, node, episode.next, episode.catalogue.seasonNumber);
+          }
+          return node.matches(NEXT_EPISODE_BUTTON) || target.matches(NEXT_EPISODE_BUTTON);
+        },
+      };
     },
   });
 })();

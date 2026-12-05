@@ -42,7 +42,7 @@ Im Popup kannst du für **Zurück**, **Play/Pause** und **Vor** unterschiedliche
 | Vor | Aktuellen Abschnitt überspringen |
 | Vor, zweimal | Zur nächsten Folge wechseln |
 
-Zum Überspringen eines Abschnitts verwendet die Erweiterung eine sichtbare Skip-Taste. Ist keine vorhanden, greift sie bei Crunchyroll auf einen bekannten Abschnitt zurück oder spult um die eingestellte lange Spulzeit vor. Die Spulzeiten sind standardmäßig 10 und 85 Sekunden. Bei einer Belegung für doppelten Druck wartet die Erweiterung beim ersten Druck auf das Doppeldruck-Fenster, das standardmäßig 400 ms beträgt.
+Zum Überspringen verwendet die Erweiterung eine Skip-Taste im aktiven Player oder einen bekannten Abschnitt auf Netflix oder Crunchyroll. Steht beides nicht zur Verfügung, spult sie um die eingestellte lange Spulzeit vor. Die Spulzeiten sind standardmäßig 10 und 85 Sekunden. Bei einer Belegung für doppelten Druck wartet die Erweiterung beim ersten Druck auf das Doppeldruck-Fenster, das standardmäßig 400 ms beträgt.
 
 ## Datenschutz
 

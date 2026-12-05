@@ -126,6 +126,19 @@ const MS_PLAYER_SCRIPTS = [
     "persistAcrossSessions": true
   },
   {
+    "id": "marathon-crunchyroll-vilos-media-keys",
+    "matches": [
+      "https://static.crunchyroll.com/vilos-v2/web/vilos/player.html*"
+    ],
+    "js": [
+      "content/mediakeys-main.js"
+    ],
+    "world": "MAIN",
+    "allFrames": true,
+    "runAt": "document_start",
+    "persistAcrossSessions": true
+  },
+  {
     "id": "marathon-crunchyroll-vilos",
     "matches": [
       "https://static.crunchyroll.com/vilos-v2/web/vilos/player.html*"

@@ -1,6 +1,6 @@
 (() => {
   const MS = globalThis.MarathonSkipper;
-  const { ancestors, contains, rect } = MS.playerGeometry;
+  const { ancestors, contains, rect, fullscreenRoot, visibleVideos } = MS.playerGeometry;
   const SKIP_TYPES = {
     intro: { message: 'player_type_intro', color: '#f5bc50' },
     recap: { message: 'player_type_recap', color: '#f189c0' },
@@ -64,22 +64,6 @@
     for (const type of ['click', 'dblclick', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'keydown', 'keyup']) {
       node.addEventListener(type, (event) => event.stopPropagation());
     }
-  };
-
-  const fullscreenRoot = () => {
-    let active = document.fullscreenElement;
-    while (active?.shadowRoot?.fullscreenElement) active = active.shadowRoot.fullscreenElement;
-    return active;
-  };
-
-  const visibleVideos = (nodes) => {
-    const fullscreen = fullscreenRoot();
-    return nodes.filter((video) => video.tagName === 'VIDEO' && video.readyState &&
-      (!fullscreen || contains(fullscreen, video)))
-      .map((video) => ({ video, box: rect(video) }))
-      .filter(({ box }) => box)
-      .sort((a, b) => b.box.width * b.box.height - a.box.width * a.box.height ||
-        Number(a.video.paused) - Number(b.video.paused));
   };
 
   const findTimeline = (tracks, video, videoBox) => {
@@ -481,6 +465,7 @@
 
     function currentBinding(candidate) {
       return candidate && binding === candidate && candidate.video.isConnected &&
+        candidate.srcObject === candidate.video.srcObject && config.acceptVideo?.(candidate.video) !== false &&
         candidate.path === location.pathname && candidate.source === candidate.video.currentSrc &&
         candidate.token != null && candidate.token === tokenFor(candidate.video);
     }
@@ -537,7 +522,7 @@
       }
       if (episode) episode.previous = null;
       binding = video ? {
-        video, token, source: video.currentSrc, path: location.pathname,
+        video, token, source: video.currentSrc, srcObject: video.srcObject, path: location.pathname,
         introEligible: true, ownSeekUntil: 0, identifyAfter: 0, identifying: false,
       } : null;
       close();
@@ -997,7 +982,7 @@
     function selectBinding(nodes) {
       const tracks = nodes.filter((track) => track.matches(config.timeline))
         .map((track) => ({ track, box: rect(track) })).filter(({ box }) => box);
-      const candidates = visibleVideos(nodes).map(({ video, box }) => ({
+      const candidates = visibleVideos(nodes, config.acceptVideo).map(({ video, box }) => ({
         video, token: tokenFor(video), timeline: findTimeline(tracks, video, box),
       }));
       const identified = candidates.filter(({ token }) => token != null);
@@ -1012,7 +997,7 @@
       }
       const { video, token, timeline } = selected;
       if (!binding || binding.video !== video || binding.token !== token || binding.path !== location.pathname ||
-          binding.source !== video.currentSrc) {
+          binding.source !== video.currentSrc || binding.srcObject !== video.srcObject) {
         attach(video, token);
       }
       resolveIdentity(binding);

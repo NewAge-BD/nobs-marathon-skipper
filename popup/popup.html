@@ -15,6 +15,18 @@
     </label>
   </header>
 
+  <section id="language-settings">
+    <label class="row" for="interface-language">
+      <span data-i18n="popup_language"></span>
+      <select id="interface-language" data-key="language" disabled>
+        <option value="auto" data-i18n="popup_language_auto"></option>
+        <option value="de" lang="de" data-i18n="popup_language_de"></option>
+        <option value="en" lang="en" data-i18n="popup_language_en"></option>
+      </select>
+    </label>
+    <p id="language-feedback" class="hint" role="status" hidden></p>
+  </section>
+
   <section id="privacy-consent" aria-labelledby="privacy-consent-heading" hidden>
     <h2 id="privacy-consent-heading" data-i18n="popup_enable_controls"></h2>
     <p data-i18n="popup_privacy_data"></p>

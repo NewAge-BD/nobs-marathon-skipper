@@ -12,7 +12,7 @@ A browser extension for Brave and other Chromium browsers. It automatically skip
 4. Open the extension popup, read the privacy notice and consent to enable the player features.
 5. Reload any streaming tabs that are already open. After updating the files, reload the extension first.
 
-The extension displays German when the browser interface is set to German. It uses English for all other browser languages.
+Use **Language** in the extension popup to select **English**, **Deutsch**, or **Browser language**. The choice is saved locally and updates the popup and open players. The default is German for a German browser interface and English for other browser languages.
 
 ## Playback controls
 

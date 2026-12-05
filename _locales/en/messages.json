@@ -1,4 +1,9 @@
 {
+  "popup_language": { "message": "Language" },
+  "popup_language_auto": { "message": "Browser language" },
+  "popup_language_de": { "message": "Deutsch" },
+  "popup_language_en": { "message": "English" },
+  "popup_language_save_failed": { "message": "Could not save your language. Try again." },
   "extension_description": {
     "message": "Automatically skips intros, recaps and credits on Netflix, Prime Video, Disney+ and Crunchyroll."
   },
@@ -55,9 +60,6 @@
   },
   "action_toggle": {
     "message": "Toggle auto-skip"
-  },
-  "player_language": {
-    "message": "en"
   },
   "player_type_intro": {
     "message": "Intro"

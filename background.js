@@ -4,6 +4,31 @@ importScripts('shared/player-scripts.js');
 const PLAYER_DATA_CONSENT = 'playerDataConsent';
 const PLAYER_DATA_CONSENT_VERSION = 1;
 const popupUrl = chrome.runtime.getURL('popup/popup.html');
+const interfaceCatalogs = new Map();
+
+function readInterfaceCatalog(language) {
+  if (!interfaceCatalogs.has(language)) {
+    const loading = fetch(chrome.runtime.getURL(`_locales/${language}/messages.json`))
+      .then((response) => response.ok ? response.json() : null)
+      .catch(() => null)
+      .then((catalog) => {
+        if (!catalog) interfaceCatalogs.delete(language);
+        return catalog;
+      });
+    interfaceCatalogs.set(language, loading);
+  }
+  return interfaceCatalogs.get(language);
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (sender.id !== chrome.runtime.id || message?.type !== 'msGetInterfaceCatalog' ||
+      (message.language !== 'de' && message.language !== 'en')) return false;
+  readInterfaceCatalog(message.language).then(sendResponse);
+  return true;
+});
+
+const interfaceReady = MS_I18N.start(readInterfaceCatalog);
+MS_I18N.onChange(() => updateBadge().catch(() => {}));
 
 async function hasPlayerDataConsent() {
   const stored = await chrome.storage.local.get(PLAYER_DATA_CONSENT);
@@ -107,6 +132,7 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
 });
 
 async function updateBadge() {
+  await interfaceReady;
   let enabled = false;
   if (await hasPlayerDataConsent()) ({ enabled } = await chrome.storage.local.get({ enabled: MS_DEFAULTS.enabled }));
   await chrome.action.setBadgeText({ text: enabled ? '' : MS_TEXT('badge_off') });

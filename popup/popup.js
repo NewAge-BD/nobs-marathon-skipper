@@ -1,27 +1,83 @@
-document.documentElement.lang = chrome.i18n.getUILanguage().toLowerCase().startsWith('de') ? 'de' : 'en';
-for (const node of document.querySelectorAll('[data-i18n]')) {
-  node.textContent = MS_TEXT(node.dataset.i18n);
-}
-for (const node of document.querySelectorAll('[data-i18n-title]')) {
-  node.title = MS_TEXT(node.dataset.i18nTitle);
-}
-for (const node of document.querySelectorAll('[data-i18n-label]')) {
-  node.setAttribute('aria-label', MS_TEXT(node.dataset.i18nLabel));
-}
-
 for (const select of document.querySelectorAll('select[data-actions]')) {
-  for (const [value, label] of Object.entries(MS_KEY_ACTIONS)) select.add(new Option(label, value));
+  for (const [value, label] of Object.entries(MS_KEY_ACTIONS)) {
+    const option = new Option('', value);
+    option.dataset.i18n = label;
+    select.add(option);
+  }
 }
 
 const NUMBER_LIMITS = { delay: [0, 10], seekShort: [1, 600], seekLong: [1, 600], doublePressMs: [150, 1000] };
 
-const inputs = [...document.querySelectorAll('[data-key]')];
+const inputs = [...document.querySelectorAll('[data-key]:not([data-key="language"])')];
 const options = document.getElementById('options');
 const statsEl = document.getElementById('stats');
+const languageSelect = document.getElementById('interface-language');
+const languageFeedback = document.getElementById('language-feedback');
+let storedLanguage = 'auto';
+let languageRevision = 0;
+let languageRequest = 0;
+let latestStats;
 
-function renderStats(stats = {}) {
-  const parts = MS_STAT_KEYS.filter((key) => stats[key]).map((key) => {
-    const count = stats[key];
+function setMessage(node, key) {
+  node.dataset.i18n = key;
+  node.textContent = MS_TEXT(key);
+}
+
+function renderLanguage() {
+  document.documentElement.lang = MS_I18N.language;
+  for (const node of document.querySelectorAll('[data-i18n]')) {
+    node.textContent = MS_TEXT(node.dataset.i18n);
+  }
+  for (const node of document.querySelectorAll('[data-i18n-title]')) {
+    node.title = MS_TEXT(node.dataset.i18nTitle);
+  }
+  for (const node of document.querySelectorAll('[data-i18n-label]')) {
+    node.setAttribute('aria-label', MS_TEXT(node.dataset.i18nLabel));
+  }
+  if (latestStats !== undefined) renderStats();
+  if (currentDiagnostic) renderDiagnosticText(currentDiagnostic);
+}
+
+function showLanguagePreference(preference) {
+  languageSelect.value = preference;
+  languageSelect.value ||= 'auto';
+  storedLanguage = languageSelect.value;
+}
+
+function watchLanguagePreference() {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || !changes.language) return;
+    languageRevision++;
+    showLanguagePreference(changes.language.newValue);
+  });
+  const initialRevision = languageRevision;
+  return chrome.storage.local.get({ language: 'auto' }).then(({ language }) => {
+    if (languageRevision === initialRevision) showLanguagePreference(language);
+  }).catch(() => {});
+}
+
+languageSelect.addEventListener('change', async () => {
+  const { value } = languageSelect;
+  if (!['auto', 'de', 'en'].includes(value)) return;
+  const request = ++languageRequest;
+  languageFeedback.hidden = true;
+  try {
+    await chrome.storage.local.set({ language: value });
+  } catch {
+    if (request !== languageRequest) return;
+    languageSelect.value = storedLanguage;
+    setMessage(languageFeedback, 'popup_language_save_failed');
+    languageFeedback.hidden = false;
+  }
+});
+
+function renderStats() {
+  if (latestStats === null) {
+    statsEl.textContent = MS_TEXT('popup_stats_unavailable');
+    return;
+  }
+  const parts = MS_STAT_KEYS.filter((key) => latestStats[key]).map((key) => {
+    const count = latestStats[key];
     const label = MS_TEXT(`popup_stat_${key.toLowerCase()}${count === 1 ? '_one' : ''}`);
     return `${count} ${label}`;
   });
@@ -61,12 +117,9 @@ async function updateStats() {
   const request = ++statsRequest;
   const result = await chrome.runtime.sendMessage({ type: 'msGetSkipStats' }).catch(() => null);
   if (request !== statsRequest) return;
-  if (!result?.ok) {
-    statsEl.textContent = MS_TEXT('popup_stats_unavailable');
-    return;
-  }
-  statsStorageKey = result.storageKey;
-  renderStats(result.value || {});
+  if (result?.ok) statsStorageKey = result.storageKey;
+  latestStats = result?.ok ? result.value || {} : null;
+  renderStats();
 }
 
 document.getElementById('reset').addEventListener('click', async () => {
@@ -108,18 +161,21 @@ let activeTabId = null;
 let diagnosticRequest = 0;
 let currentDiagnostic = null;
 
+function renderDiagnosticText({ service, reason }) {
+  const messagePrefix = `popup_status_${reason.replaceAll('-', '_')}`;
+  const title = MS_TEXT(`${messagePrefix}_title`);
+  markerTitle.textContent = service ? `${PROVIDER_NAMES[service]} · ${title}` : title;
+  markerHint.textContent = MS_TEXT(`${messagePrefix}_hint`);
+}
+
 function renderMarkerDiagnostic(result) {
   const provider = Object.hasOwn(PROVIDER_NAMES, result?.service) ? result.service : null;
   const reason = MARKER_REASONS.has(result?.reason) ? result.reason : 'no-response';
   const status = MARKER_STATES.has(result?.status) ? result.status : 'unavailable';
-  const messagePrefix = `popup_status_${reason.replaceAll('-', '_')}`;
-  const title = MS_TEXT(`${messagePrefix}_title`);
   markerStatus.dataset.service = provider || '';
   markerStatus.dataset.status = status;
   markerStatus.dataset.reason = reason;
   markerStatus.dataset.frame = ['top', 'vilos'].includes(result?.frame) ? result.frame : 'none';
-  markerTitle.textContent = provider ? `${PROVIDER_NAMES[provider]} · ${title}` : title;
-  markerHint.textContent = MS_TEXT(`${messagePrefix}_hint`);
   const nextDiagnostic = {
     addonVersion: chrome.runtime.getManifest().version,
     service: provider,
@@ -131,6 +187,7 @@ function renderMarkerDiagnostic(result) {
     currentDiagnostic = nextDiagnostic;
     copyFeedback.hidden = true;
   }
+  renderDiagnosticText(currentDiagnostic);
   copyDiagnostic.disabled = false;
 }
 
@@ -170,15 +227,15 @@ async function refreshMarkerDiagnostic(reset = false) {
 copyDiagnostic.addEventListener('click', async () => {
   const snapshot = currentDiagnostic;
   if (!snapshot) return;
-  let message;
+  let messageKey;
   try {
     await navigator.clipboard.writeText(JSON.stringify(snapshot, null, 2));
-    message = MS_TEXT('popup_diagnostic_copied');
+    messageKey = 'popup_diagnostic_copied';
   } catch {
-    message = MS_TEXT('popup_diagnostic_copy_failed');
+    messageKey = 'popup_diagnostic_copy_failed';
   }
   if (currentDiagnostic !== snapshot) return;
-  copyFeedback.textContent = message;
+  setMessage(copyFeedback, messageKey);
   copyFeedback.hidden = false;
 });
 
@@ -223,7 +280,7 @@ async function checkPlayerConsent(grant = false) {
   privacyConsent.hidden = false;
   acceptPlayerData.disabled = false;
   if (status !== 'required') {
-    consentFeedback.textContent = MS_TEXT('popup_activation_failed');
+    setMessage(consentFeedback, 'popup_activation_failed');
     consentFeedback.hidden = false;
   }
 }
@@ -231,4 +288,9 @@ async function checkPlayerConsent(grant = false) {
 acceptPlayerData.addEventListener('click', (event) => {
   if (event.isTrusted && !acceptPlayerData.disabled) checkPlayerConsent(true);
 });
-checkPlayerConsent();
+MS_I18N.onChange(renderLanguage);
+Promise.all([watchLanguagePreference(), MS_I18N.start()]).then(() => {
+  renderLanguage();
+  languageSelect.disabled = false;
+  checkPlayerConsent();
+});

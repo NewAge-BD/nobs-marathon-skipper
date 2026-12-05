@@ -1,14 +1,13 @@
 (() => {
   const MS = globalThis.MarathonSkipper;
-  const uiLanguage = MS_TEXT('player_language');
   const { ancestors, contains, rect } = MS.playerGeometry;
   const SKIP_TYPES = {
-    intro: { label: MS_TEXT('player_type_intro'), color: '#f5bc50' },
-    recap: { label: MS_TEXT('player_type_recap'), color: '#f189c0' },
-    credits: { label: MS_TEXT('player_type_credits'), color: '#aa97ff' },
-    preview: { label: MS_TEXT('player_type_preview'), color: '#80d28f' },
-    markerIn: { label: MS_TEXT('player_type_marker_in'), color: '#6fe1da' },
-    markerOut: { label: MS_TEXT('player_type_marker_out'), color: '#f6f7fb' },
+    intro: { message: 'player_type_intro', color: '#f5bc50' },
+    recap: { message: 'player_type_recap', color: '#f189c0' },
+    credits: { message: 'player_type_credits', color: '#aa97ff' },
+    preview: { message: 'player_type_preview', color: '#80d28f' },
+    markerIn: { message: 'player_type_marker_in', color: '#6fe1da' },
+    markerOut: { message: 'player_type_marker_out', color: '#f6f7fb' },
   };
 
   const validTime = (time) => Number.isFinite(time) && time >= 0;
@@ -36,6 +35,12 @@
   const formatTime = (seconds) => {
     const whole = Math.floor(seconds);
     return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+  };
+
+  const translateRange = (stripe) => {
+    const { msSkip, start, end } = stripe.dataset;
+    const label = MS_TEXT(SKIP_TYPES[msSkip].message);
+    stripe.setAttribute('aria-label', MS_TEXT('player_skip_range', [label, formatTime(Number(start)), formatTime(Number(end))]));
   };
 
   const element = (tag, style, text) => {
@@ -184,17 +189,15 @@
       position: 'fixed', inset: '0', pointerEvents: 'none', zIndex: '2147483646',
       font: '600 13px/1.35 system-ui, sans-serif', color: '#fff',
     });
-    overlay.lang = uiLanguage;
     const drawing = element('div', { position: 'absolute', pointerEvents: 'none' });
-    const toggle = makeButton(MS_TEXT('player_markers'), () => {
+    const toggle = makeButton('', () => {
       if (open) return dismiss();
       open = true;
-      status.textContent = '';
+      setStatus();
       updateMenu();
       setIn.focus({ preventScroll: true });
     });
     toggle.id = 'marathon-skipper-markers';
-    toggle.lang = uiLanguage;
     toggle.setAttribute('aria-controls', 'marathon-skipper-marker-menu');
     toggle.setAttribute('aria-expanded', 'false');
     Object.assign(toggle.style, {
@@ -211,29 +214,35 @@
     });
     menu.id = 'marathon-skipper-marker-menu';
     menu.setAttribute('role', 'group');
-    menu.setAttribute('aria-label', MS_TEXT('player_season_markers'));
     isolateControls(menu);
     const header = element('div', { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' });
     const details = element('div', { color: '#ddd' });
     const closeMenu = makeButton('×', () => dismiss());
-    closeMenu.setAttribute('aria-label', MS_TEXT('player_close_markers'));
     header.append(details, closeMenu);
     const rows = element('div', { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' });
     const status = element('div', { marginTop: '6px', color: '#f4dba3' });
     status.setAttribute('role', 'status');
+    let statusMessage;
+    const translateStatus = () => {
+      status.textContent = statusMessage ? MS_TEXT(statusMessage.key, statusMessage.substitutions) : '';
+    };
+    const setStatus = (key, substitutions) => {
+      statusMessage = key ? { key, substitutions } : null;
+      translateStatus();
+    };
     const legend = element('div', { color: '#ddd', marginTop: '6px', display: 'flex', flexWrap: 'wrap', gap: '4px 8px' });
     const arm = (mark) => {
       armed = mark;
       timelinePress = null;
       if (episode) episode.previous = null;
-      status.textContent = MS_TEXT('player_choose_marker_position', [mark.toUpperCase()]);
+      setStatus('player_choose_marker_position', [mark.toUpperCase()]);
       updateMenu();
     };
-    const setIn = makeButton(MS_TEXT('player_set_in'), () => arm('in'));
-    const setOut = makeButton(MS_TEXT('player_set_out'), () => arm('out'));
-    const removeIn = makeButton(MS_TEXT('player_clear_in'), () => save('in', null));
-    const removeOut = makeButton(MS_TEXT('player_clear_out'), () => save('out', null));
-    const fromVideo = makeButton(MS_TEXT('player_use_current_position'), () => {
+    const setIn = makeButton('', () => arm('in'));
+    const setOut = makeButton('', () => arm('out'));
+    const removeIn = makeButton('', () => save('in', null));
+    const removeOut = makeButton('', () => save('out', null));
+    const fromVideo = makeButton('', () => {
       const clock = readClock();
       if (armed && clock) save(armed, clock.time);
     });
@@ -247,7 +256,7 @@
       menuAnchor = null;
       armed = null;
       timelinePress = null;
-      status.textContent = '';
+      setStatus();
       updateMenu();
     };
 
@@ -293,6 +302,25 @@
       menu.style.top = `${top}px`;
     }
 
+    const translate = () => {
+      overlay.lang = MS_I18N.language;
+      toggle.lang = MS_I18N.language;
+      toggle.textContent = MS_TEXT('player_markers');
+      menu.setAttribute('aria-label', MS_TEXT('player_season_markers'));
+      closeMenu.setAttribute('aria-label', MS_TEXT('player_close_markers'));
+      setIn.textContent = MS_TEXT('player_set_in');
+      setOut.textContent = MS_TEXT('player_set_out');
+      removeIn.textContent = MS_TEXT('player_clear_in');
+      removeOut.textContent = MS_TEXT('player_clear_out');
+      fromVideo.textContent = MS_TEXT('player_use_current_position');
+      for (const stripe of drawing.querySelectorAll('[data-ms-skip]')) translateRange(stripe);
+      for (const label of legend.children) label.textContent = MS_TEXT(SKIP_TYPES[label.dataset.msLegendType].message);
+      translateStatus();
+      updateMenu();
+    };
+    translate();
+    MS_I18N.onChange(translate);
+
     function detach() {
       knownTimeline = null;
       screen = null;
@@ -310,7 +338,7 @@
       const percent = (time) => `${100 * time / clock.duration}%`;
       const laneEnds = [];
       for (const { type, start, end } of ranges) {
-        const { label, color } = SKIP_TYPES[type];
+        const { color } = SKIP_TYPES[type];
         const freeLane = laneEnds.findIndex((lastEnd) => lastEnd <= start);
         const lane = freeLane === -1 ? laneEnds.length : freeLane;
         laneEnds[lane] = end;
@@ -323,12 +351,14 @@
         stripe.dataset.start = String(start);
         stripe.dataset.end = String(end);
         stripe.setAttribute('role', 'img');
-        stripe.setAttribute('aria-label', MS_TEXT('player_skip_range', [label, formatTime(start), formatTime(end)]));
+        translateRange(stripe);
         drawing.append(stripe);
       }
       for (const type of new Set(ranges.map((range) => range.type))) {
-        const { label, color } = SKIP_TYPES[type];
-        legend.append(element('span', { color }, label));
+        const { message, color } = SKIP_TYPES[type];
+        const label = element('span', { color }, MS_TEXT(message));
+        label.dataset.msLegendType = type;
+        legend.append(label);
       }
       for (const mark of ['in', 'out']) {
         const time = times[mark];
@@ -404,7 +434,7 @@
       if (value === null) delete pending[mark];
       else pending[mark] = value;
       if (value !== null && validTime(pending.in) && validTime(pending.out) && !complete(markerTimes(pending, clock.duration))) {
-        status.textContent = MS_TEXT('player_invalid_marker_order');
+        setStatus('player_invalid_marker_order');
         current.lastAction = 'save-failed';
         return;
       }
@@ -416,7 +446,7 @@
           value: value === null ? null : pending[mark], duration: clock.duration });
         if (result?.range) {
           if (episode === current) {
-            status.textContent = MS_TEXT('player_invalid_marker_order');
+            setStatus('player_invalid_marker_order');
             current.lastAction = 'save-failed';
           }
           return;
@@ -426,11 +456,11 @@
           if (current.markRevision === markRevision) applyMarks(current, result.value);
           current.lastAction = `${value === null ? 'remove' : 'set'}-${mark}`;
           armed = null;
-          status.textContent = '';
+          setStatus();
         }
       } catch (error) {
         if (episode === current) {
-          status.textContent = MS_TEXT('player_marker_save_failed');
+          setStatus('player_marker_save_failed');
           current.lastAction = 'save-failed';
         }
         MS.log(error);

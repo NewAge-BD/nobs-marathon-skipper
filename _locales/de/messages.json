@@ -1,4 +1,9 @@
 {
+  "popup_language": { "message": "Sprache" },
+  "popup_language_auto": { "message": "Browser-Sprache" },
+  "popup_language_de": { "message": "Deutsch" },
+  "popup_language_en": { "message": "English" },
+  "popup_language_save_failed": { "message": "Die Sprache konnte nicht gespeichert werden. Versuche es erneut." },
   "extension_description": {
     "message": "Überspringt Intros, Rückblicke und Abspann automatisch auf Netflix, Prime Video, Disney+ und Crunchyroll."
   },
@@ -55,9 +60,6 @@
   },
   "action_toggle": {
     "message": "Auto-Skip ein/aus"
-  },
-  "player_language": {
-    "message": "de"
   },
   "player_type_intro": {
     "message": "Intro"

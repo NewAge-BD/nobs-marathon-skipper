@@ -12,7 +12,7 @@ Eine Browser-Erweiterung für Brave und andere Chromium-Browser. Sie überspring
 4. Öffne das Erweiterungs-Popup, lies den Datenschutzhinweis und willige ein, um die Player-Funktionen zu aktivieren.
 5. Lade bereits geöffnete Streaming-Tabs neu. Lade nach einer Aktualisierung der Dateien zuerst die Erweiterung neu.
 
-Bei einer deutschen Browser-Oberfläche erscheint die Erweiterung auf Deutsch. Für alle anderen Browsersprachen verwendet sie Englisch.
+Unter **Sprache** im Erweiterungs-Popup kannst du **Deutsch**, **English** oder **Browser-Sprache** wählen. Die Auswahl wird lokal gespeichert und gilt für das Popup und bereits geöffnete Player. Standardmäßig verwendet die Erweiterung Deutsch bei einer deutschen Browser-Oberfläche und Englisch bei allen anderen Browsersprachen.
 
 ## Wiedergabesteuerung
 

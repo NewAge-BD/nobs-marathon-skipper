@@ -6,7 +6,9 @@
   const ROOT = '[data-uia="player"], .watch-video';
   const TIMELINE = '[data-uia="timeline-bar"]';
   const NEXT_BUTTONS = ['[data-uia^="next-episode-seamless-button"]', '[data-uia="control-next"]'];
+  const NEXT_RESULT = 'marathon-skipper:netflix-next-result';
   const playerRoot = (node) => node.closest('[data-uia="player"]') || node.closest('.watch-video');
+  let nextRequestId = 0;
 
   const markerRequest = (video, request) => {
     if (!video) return null;
@@ -69,7 +71,25 @@
     }
   };
 
-  const nextMarkedEpisode = (identity, video, stillCurrent = () => true, onRequest) => {
+  const playNextInSession = (video, { episodeId, nextEpisodeId }) => new Promise((resolve) => {
+    const requestId = ++nextRequestId;
+    const listener = new AbortController();
+    const complete = (started) => {
+      clearTimeout(timeout);
+      listener.abort();
+      resolve(started === true);
+    };
+    const timeout = setTimeout(() => complete(false), 4000);
+    video.addEventListener(NEXT_RESULT, ({ detail }) => {
+      try {
+        const reply = JSON.parse(detail);
+        if (reply?.requestId === requestId) complete(reply.started);
+      } catch { /* Ungültige Antwort ignorieren. */ }
+    }, { signal: listener.signal });
+    if (markerRequest(video, { type: 'next', requestId, episodeId, nextEpisodeId }) !== true) complete(false);
+  });
+
+  const nextMarkedEpisode = async (identity, video, stillCurrent = () => true, onRequest) => {
     const root = playerRoot(video);
     const current = markerIdentity(video);
     if (!root || !current || current.episodeId !== identity.episodeId || current.seriesId !== identity.seriesId ||
@@ -77,16 +97,24 @@
         !/^\d{1,12}$/.test(current.nextEpisodeId || '') || current.nextEpisodeId === current.episodeId ||
         (identity.nextEpisodeId && identity.nextEpisodeId !== current.nextEpisodeId) ||
         !stillCurrent()) return false;
-    return MS.clickNativeNext(video, {
+    const active = () => {
+      const playback = markerPlayback(video);
+      return !!playback && !playback.ad && playback.episodeId === current.episodeId &&
+        playerRoot(video) === root && stillCurrent();
+    };
+    const noteRequest = () => onRequest?.(current.nextEpisodeId);
+    if (await MS.clickNativeNext(video, {
       selectors: NEXT_BUTTONS,
       root,
-      stillCurrent: () => {
-        const playback = markerPlayback(video);
-        return !!playback && !playback.ad && playback.episodeId === current.episodeId && stillCurrent();
-      },
+      stillCurrent: active,
       accept: (target, node) => matchesNextEpisode(target, node, current.nextEpisodeId),
-      beforeClick: () => onRequest?.(current.nextEpisodeId),
-    });
+      beforeClick: noteRequest,
+    })) return true;
+
+    // Bei ausgeblendeter Steuerung hängt Netflix den Next-Button ganz aus.
+    if (!active() || root.querySelector(NEXT_BUTTONS.join(', '))) return false;
+    noteRequest();
+    return playNextInSession(video, current);
   };
 
   MS.watchButtons('netflix', () => {

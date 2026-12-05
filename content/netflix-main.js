@@ -2,6 +2,7 @@
 (() => {
   const requestType = 'marathon-skipper:netflix-markers';
   const replyType = 'marathon-skipper:netflix-markers-result';
+  const nextResultType = 'marathon-skipper:netflix-next-result';
   const adSelector = '[data-uia="ads-info-text"], [data-uia="ad-countdown"], [data-uia="pause-ad"], .ad-countdown';
   const cache = new Map();
   const idOf = (value) => /^\d{1,12}$/.test(String(value ?? '')) ? String(value) : null;
@@ -150,6 +151,16 @@
           result = readIdentity(episodeId);
         } else if (request.type === 'segments' && !ad) {
           result = readSegments(session, duration);
+        } else if (request.type === 'next' && !ad && request.episodeId === episodeId &&
+            Number.isSafeInteger(request.requestId) && typeof session.playNextEpisode === 'function') {
+          const nextEpisodeId = cache.get(episodeId)?.identity?.nextEpisodeId;
+          if (nextEpisodeId && nextEpisodeId !== episodeId && nextEpisodeId === request.nextEpisodeId) {
+            const finish = (started) => video.dispatchEvent(new CustomEvent(nextResultType, {
+              detail: JSON.stringify({ requestId: request.requestId, started }),
+            }));
+            Promise.resolve(session.playNextEpisode()).then((accepted) => finish(accepted !== false), () => finish(false));
+            result = true;
+          }
         } else if (!ad && Number.isFinite(request.time) && request.time >= 0 && request.time < duration &&
             typeof session.seek === 'function' &&
             (request.type === 'manual-seek' || (request.type === 'seek' && readIdentity(episodeId)))) {

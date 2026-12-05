@@ -14,12 +14,13 @@
     'button:is([aria-label="Nächste Folge" i], [aria-label="Next Episode" i])'];
   const VILOS_NEXT = ['[data-testid="vilos-next_episode_button"]', '#nextEpisodeControl'];
   const VILOS_ROOT = '#vilos, [data-testid="rootContainer"]';
-  const KATAMARI_INTRO = '[data-testid="player-controls-root"] button:has([data-testid="skip-intro-icon"])';
-  const NATIVE_SKIP = `[data-testid="skipButton"], [data-testid="skip-button"], ${KATAMARI_INTRO}`;
+  const KATAMARI_SKIP = '[data-testid="player-controls-root"] button:has([data-testid="skip-intro-icon"])';
+  const NATIVE_SKIP = `[data-testid="skipButton"], [data-testid="skip-button"], ${KATAMARI_SKIP}`;
   const NATIVE_SKIP_TYPES = new Set(['intro', 'recap', 'credits', 'preview']);
   const WATCH_LAYOUT = '.erc-watch-episode-layout';
   const NEXT_CARD = '.erc-watch-more-episodes .prev-next-episodes > [data-t="next-episode"].erc-prev-next-episode';
   const CARD_EPISODE = /\b(?:Staffel|Season)\s+(\d+)\s+(?:Episode|Folge)\s+(\d+)\b/gi;
+  const SHORT_CARD_EPISODE = /^(?:(?:Fortsetzen|Abspielen|Continue|Resume|Play)\s+)?(?:(?:Episode|Folge)\s+|E)(\d+)(?=\s*[-–—:·,]|\s*$)/i;
   const FRAME = 'marathon-skipper:cr-marker';
   const MODERN_TIMELINE = '[data-testid="timeline-controls-container"] input[type="range"]';
   const VILOS_TIMELINE = '[data-testid="vilos-scrub_bar"], .vilos-scrub_bar, #scrubbar';
@@ -119,7 +120,9 @@
           const meta = item.episode_metadata;
           if (typeof meta?.series_id === 'string' && ID.test(meta.series_id) &&
               typeof meta.season_id === 'string' && ID.test(meta.season_id)) {
-            return { identity: { episodeId, seriesId: meta.series_id, seasonId: meta.season_id }, conflict: false };
+            const seasonNumber = sequenceNumber(meta.season_number);
+            const episodeNumber = sequenceNumber(meta.episode_number);
+            return { identity: { episodeId, seriesId: meta.series_id, seasonId: meta.season_id, seasonNumber, episodeNumber }, conflict: false };
           }
         }
         if (item['@type'] === 'TVEpisode') {
@@ -158,31 +161,54 @@
 
   const ownedNextEpisode = (identity, video) => {
     const layout = video?.closest(WATCH_LAYOUT);
-    if (!layout?.isConnected || !video.isConnected || !identity.seasonNumber || !identity.episodeNumber) return null;
+    if (!layout?.isConnected || !video.isConnected) return null;
 
     const owned = (selector) => [...layout.querySelectorAll(selector)].filter((element) => element.closest(WATCH_LAYOUT) === layout);
-    const titles = owned('a[data-t="show-title-link"][href*="/series/"]');
-    if (titles.length !== 1 || seriesOf(serviceUrl(titles[0].href)) !== identity.seriesId) return null;
     const cards = owned(NEXT_CARD);
-    if (cards.length !== 1) return null;
+    if (!cards.length) return null;
+    const titles = owned('a[data-t="show-title-link"][href*="/series/"]');
+    if (cards.length !== 1 || titles.length !== 1 || seriesOf(serviceUrl(titles[0].href)) !== identity.seriesId) {
+      return { conflict: true };
+    }
 
     const links = [...cards[0].querySelectorAll('a[href]')];
     const ids = new Set(links.map((link) => episodeOf(serviceUrl(link.href))));
     const nextEpisodeId = ids.values().next().value;
-    if (ids.size !== 1 || !nextEpisodeId || nextEpisodeId === identity.episodeId) return null;
+    if (ids.size !== 1 || !nextEpisodeId || nextEpisodeId === identity.episodeId) return { conflict: true };
 
-    const labels = links.flatMap((link) => [...(link.getAttribute('aria-label') || '').matchAll(CARD_EPISODE)]);
-    if (!labels.length || labels.some((label) => Number(label[1]) !== identity.seasonNumber ||
-        Number(label[2]) !== identity.episodeNumber + 1)) return null;
+    const labels = new Set(links.flatMap((link) => [link.getAttribute('aria-label'), link.textContent].filter(Boolean)));
+    const numbered = [...labels].flatMap((label) => {
+      const explicit = [...label.matchAll(CARD_EPISODE)];
+      const short = label.trim().match(SHORT_CARD_EPISODE);
+      return explicit.length ? explicit.map(([, season, episode]) => [Number(season), Number(episode)]) :
+        short ? [[null, Number(short[1])]] : [];
+    });
+    const seasons = new Set(numbered.map(([season]) => season).filter((season) => season !== null));
+    const episodes = new Set(numbered.map(([, episode]) => episode));
+    if (seasons.size > 1 || episodes.size > 1) return { conflict: true };
+    const seasonNumber = seasons.values().next().value;
+    const episodeNumber = episodes.values().next().value;
+    const sameSeasonLabel = !identity.seasonNumber || !seasonNumber || seasonNumber === identity.seasonNumber;
+    const adjacentEpisodeLabel = !identity.episodeNumber || !episodeNumber || episodeNumber === identity.episodeNumber + 1;
+    const opensSeason = episodeNumber === 1 &&
+      (!identity.seasonNumber || !seasonNumber || seasonNumber === identity.seasonNumber + 1);
+    if (!(sameSeasonLabel && adjacentEpisodeLabel) && !opensSeason) return { conflict: true };
+
     const link = links.find((candidate) => (!candidate.target || candidate.target.toLowerCase() === '_self') &&
       !candidate.hasAttribute('download'));
-    return { nextEpisodeId, link };
+    if (!link) return { conflict: true };
+    const requiresCatalogue = !identity.episodeNumber || !episodeNumber || !sameSeasonLabel || !adjacentEpisodeLabel;
+    return { nextEpisodeId, link, seasonNumber, episodeNumber, requiresCatalogue };
+  };
+
+  const sameSeason = (identity, candidate) => {
+    if (identity.seasonNumber && candidate.seasonNumber && identity.seasonNumber !== candidate.seasonNumber) return false;
+    return !ID.test(identity.seasonId) || !ID.test(candidate.seasonId) || identity.seasonId === candidate.seasonId;
   };
 
   const confirmsSequence = (identity, nextEpisodeId) => {
     const { identity: local, conflict } = identifyDocument(document, nextEpisodeId);
-    return !conflict && (!local || (local.seriesId === identity.seriesId &&
-      (!local.seasonNumber || local.seasonNumber === identity.seasonNumber) &&
+    return !conflict && (!local || (local.seriesId === identity.seriesId && sameSeason(identity, local) &&
       (!local.episodeNumber || local.episodeNumber === identity.episodeNumber + 1)));
   };
 
@@ -192,23 +218,38 @@
     const { identity, conflict } = identifyDocument(document, episodeId);
     if (!identity || conflict) return null;
     const target = ownedNextEpisode(identity, video);
-    return target?.link && confirmsSequence(identity, target.nextEpisodeId) ? target.link : null;
+    return target?.link && !target.requiresCatalogue && confirmsSequence(identity, target.nextEpisodeId) ? target.link : null;
   };
 
   const locateNext = async (identity, video) => {
     if (identity?.episodeId !== watchId()) return null;
     const owned = ownedNextEpisode(identity, video);
-    if (owned) return confirmsSequence(identity, owned.nextEpisodeId) ? { nextEpisodeId: owned.nextEpisodeId } : null;
-    for (const link of document.querySelectorAll(NEXT_LINK)) {
-      const url = serviceUrl(link.href);
-      const nextEpisodeId = episodeOf(url);
-      if (!nextEpisodeId || nextEpisodeId === identity.episodeId) continue;
-      const { identity: local, conflict } = identifyDocument(document, nextEpisodeId);
-      if (conflict) continue;
-      const candidate = local || await readEpisode(url, nextEpisodeId);
-      if (candidate?.seriesId === identity.seriesId) return { nextEpisodeId };
+    if (owned?.conflict) return null;
+    if (owned && !owned.requiresCatalogue) {
+      return confirmsSequence(identity, owned.nextEpisodeId) ? { nextEpisodeId: owned.nextEpisodeId } : null;
     }
-    return null;
+    const nextLinks = owned ? [owned.link] : [...document.querySelectorAll(NEXT_LINK)];
+    const links = nextLinks.flatMap((link) => {
+      const url = serviceUrl(link.href);
+      const id = episodeOf(url);
+      return id && id !== identity.episodeId ? [[id, url]] : [];
+    });
+    const candidates = new Map(links);
+    if (candidates.size !== 1) return null;
+    const [nextEpisodeId, url] = candidates.entries().next().value;
+    const { identity: local, conflict } = identifyDocument(document, nextEpisodeId);
+    if (conflict) return null;
+    const next = local || await readEpisode(url, nextEpisodeId);
+    if (next?.seriesId !== identity.seriesId) return null;
+    if ((owned?.seasonNumber && next.seasonNumber && owned.seasonNumber !== next.seasonNumber) ||
+        (owned?.episodeNumber && next.episodeNumber && owned.episodeNumber !== next.episodeNumber)) return null;
+    if (sameSeason(identity, next)) {
+      if (identity.episodeNumber && next.episodeNumber && next.episodeNumber !== identity.episodeNumber + 1) return null;
+    } else if ((identity.seasonNumber && next.seasonNumber && next.seasonNumber !== identity.seasonNumber + 1) ||
+        (next.episodeNumber && next.episodeNumber !== 1)) {
+      return null;
+    }
+    return { nextEpisodeId };
   };
 
   const withNextHint = (identity, video) => {
@@ -250,12 +291,11 @@
       if (elements.length !== 1) return [];
       const [el] = elements;
       if (el.closest(':disabled, [disabled], [aria-disabled="true" i], [inert], [hidden], [aria-hidden="true" i]')) return [];
-      const katamari = el.matches(KATAMARI_INTRO);
+      const katamari = el.matches(KATAMARI_SKIP);
       const types = new Set([el.getAttribute('aria-label'), container.querySelector('[data-testid="skipIntroText"]')?.textContent,
         el.textContent].map((label) => MS.classify(label) || (/abertura/i.test(label || '') ? 'intro' : null))
         .filter((type) => NATIVE_SKIP_TYPES.has(type)));
-      if (katamari) types.add('intro');
-      // Katamari keeps the genuine intro control mounted while fading the HUD.
+      // Katamari shares the icon across skip types and keeps its control mounted while fading the HUD.
       const isAvailable = () => {
         if (MS.playerGeometry.rect(el)) return true;
         if (!katamari || video.paused || video.seeking || video.ended || !el.isConnected ||

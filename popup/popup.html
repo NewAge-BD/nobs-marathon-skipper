@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <title>NoBS Marathon Skipper</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header>
+    <img src="../icons/icon48.png" alt="" width="28" height="28" />
+    <h1>NoBS Marathon Skipper</h1>
+    <label id="auto-skip-switch" class="switch" title="Alles ein/aus (Alt+Shift+S)" hidden>
+      <input type="checkbox" data-key="enabled" />
+      <span></span>
+    </label>
+  </header>
+
+  <section id="privacy-consent" aria-labelledby="privacy-consent-heading" hidden>
+    <h2 id="privacy-consent-heading">Wiedergabesteuerung aktivieren</h2>
+    <p>Für Auto-Skip, Medientasten und Marker verarbeitet NoBS Marathon Skipper auf Netflix, Prime Video, Disney+ und Crunchyroll die Seitenadresse, Playerdaten wie Wiedergabestand sowie Serien-, Staffel- und Folgenkennungen.</p>
+    <p>Einstellungen, Marker, bestätigte Skip-Bereiche und Skip-Zähler bleiben in deinem Browserprofil. Benötigte Katalogdaten und Skip-Zeiten ruft die Erweiterung beim jeweiligen Streamingdienst ab. Netflix und Crunchyroll können dafür die vorhandene Browsersitzung verwenden.</p>
+    <p>Lade bereits geöffnete Streaming-Tabs nach der Aktivierung neu.</p>
+    <button id="accept-player-data" type="button" disabled>Einwilligen und aktivieren</button>
+    <p id="player-consent-feedback" role="status" hidden></p>
+  </section>
+
+  <p id="player-consent-reload" role="status" tabindex="-1" hidden>Aktiviert. Lade bereits geöffnete Streaming-Tabs neu.</p>
+
+  <section id="player-status" aria-labelledby="player-status-heading" hidden>
+    <div class="player-status-row">
+      <div>
+        <h2 id="player-status-heading">Markerstatus</h2>
+        <p id="player-status-title" role="status">Player wird geprüft …</p>
+      </div>
+      <button id="copy-diagnostic" type="button" disabled>Diagnose kopieren</button>
+    </div>
+    <p id="player-status-hint">Der Status bezieht sich auf den aktiven Tab.</p>
+    <p id="copy-diagnostic-feedback" role="status" hidden></p>
+  </section>
+
+  <main id="options" hidden>
+    <section>
+      <h2>Netflix</h2>
+      <label><input type="checkbox" data-key="netflix_intro" /> Intro</label>
+      <label><input type="checkbox" data-key="netflix_recap" /> Rückblick</label>
+      <label><input type="checkbox" data-key="netflix_credits" /> Abspann → nächste Folge</label>
+      <label><input type="checkbox" data-key="netflix_stillWatching" /> „Schaust du noch?“ bestätigen</label>
+    </section>
+
+    <section>
+      <h2>Prime Video</h2>
+      <label><input type="checkbox" data-key="prime_intro" /> Intro</label>
+      <label><input type="checkbox" data-key="prime_recap" /> Rückblick</label>
+      <label><input type="checkbox" data-key="prime_credits" /> Abspann → nächste Folge</label>
+    </section>
+
+    <section>
+      <h2>Disney+</h2>
+      <label><input type="checkbox" data-key="disney_intro" /> Intro</label>
+      <label><input type="checkbox" data-key="disney_recap" /> Rückblick</label>
+      <label><input type="checkbox" data-key="disney_credits" /> Abspann → nächste Folge</label>
+    </section>
+
+    <section>
+      <h2>Crunchyroll</h2>
+      <label><input type="checkbox" data-key="crunchyroll_intro" /> Intro</label>
+      <label><input type="checkbox" data-key="crunchyroll_recap" /> Rückblick</label>
+      <label><input type="checkbox" data-key="crunchyroll_credits" /> Abspann</label>
+      <label><input type="checkbox" data-key="crunchyroll_preview" /> Vorschau</label>
+    </section>
+
+    <section>
+      <h2>Medientasten</h2>
+      <label><input type="checkbox" data-key="mediaKeys" /> Tastatur-Medientasten übernehmen</label>
+      <div class="keys">
+        <span></span><span class="col">1× drücken</span><span class="col">2× drücken</span>
+        <span>⏮ Zurück</span>
+        <select data-key="key_prev_single" data-actions></select>
+        <select data-key="key_prev_double" data-actions></select>
+        <span>⏯ Play/Pause</span>
+        <select data-key="key_play_single" data-actions></select>
+        <select data-key="key_play_double" data-actions></select>
+        <span>⏭ Vor</span>
+        <select data-key="key_next_single" data-actions></select>
+        <select data-key="key_next_double" data-actions></select>
+      </div>
+      <label class="row">
+        Spulen kurz / lang
+        <span>
+          <input type="number" min="1" max="600" data-key="seekShort" /> /
+          <input type="number" min="1" max="600" data-key="seekLong" /> s
+        </span>
+      </label>
+      <label class="row">
+        Doppeldruck-Fenster
+        <span><input type="number" min="150" max="1000" step="50" data-key="doublePressMs" /> ms</span>
+      </label>
+    </section>
+
+    <section>
+      <h2>Allgemein</h2>
+      <label class="row">
+        Verzögerung
+        <span><input type="number" min="0" max="10" step="1" data-key="delay" /> s</span>
+      </label>
+      <label><input type="checkbox" data-key="showToast" /> Hinweis beim Überspringen</label>
+      <label><input type="checkbox" data-key="debug" /> Debug-Protokoll (Konsole des Tabs, F12)</label>
+      <p class="hint">
+        Alt+Shift+S: Auto-Skip ein/aus · Alt+Shift+N: nächste Folge · Alt+Shift+Z: Skip rückgängig
+        (springt zurück und schaltet diese Art für die laufende Folge ab)
+      </p>
+    </section>
+  </main>
+
+  <footer id="playback-stats" hidden>
+    <span id="stats">Noch nichts übersprungen</span>
+    <button id="reset" type="button">Zurücksetzen</button>
+  </footer>
+
+  <script src="../shared/settings.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

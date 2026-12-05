@@ -1,0 +1,12 @@
+NoBS Marathon Skipper – Hinweise zu Drittprojekten
+
+Die Crunchyroll-Anbindung verwendet einen Spulansatz aus Improve-Crunchyroll
+von Thomas Tavernier. Der vollständige MIT-Lizenztext steht in
+LICENSE-Improve-Crunchyroll.txt.
+https://github.com/ThomasTavernier/Improve-Crunchyroll/tree/68e95518734d2799ccc3741b136b3217fdde2ad7
+
+Netflix-Skipper und Intro-Skipper waren Anregungen für Player-Selektoren und
+Bedienabläufe. Die Spul- und Folgenwechsel-Implementierungen dieses Builds
+verwenden die Spielerzuordnung und Brückenlogik von Marathon Skipper.
+https://github.com/AniruddhaHumane/Netflix-Skipper
+https://github.com/mdantschenko/Intro-Skipper

@@ -1,0 +1,193 @@
+:root {
+  --bg: #16161a;
+  --panel: #202026;
+  --text: #ececf1;
+  --muted: #9a9aa6;
+  --accent: #f47521;
+  --border: #2e2e36;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  width: 400px;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+h1 { flex: 1; margin: 0; font-size: 15px; }
+
+#privacy-consent { padding: 14px; }
+#privacy-consent h2 {
+  color: var(--text);
+  font-size: 15px;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+#privacy-consent p { margin: 8px 0 12px; }
+
+#accept-player-data {
+  min-height: 34px;
+  padding: 5px 10px;
+  background: var(--accent);
+  color: var(--bg);
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+#accept-player-data:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+#accept-player-data:disabled { opacity: 0.6; cursor: default; }
+
+#player-consent-reload {
+  margin: 0;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
+
+#player-status {
+  padding: 10px 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.player-status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+#player-status-title { margin: 0; font-weight: 600; }
+#player-status-hint, #copy-diagnostic-feedback { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+
+#copy-diagnostic {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+#copy-diagnostic:hover:enabled { border-color: var(--accent); }
+#copy-diagnostic:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#copy-diagnostic:disabled { opacity: 0.5; cursor: default; }
+
+main { padding: 6px 14px; transition: opacity 0.2s; }
+main.off { opacity: 0.4; pointer-events: none; }
+
+section { padding: 8px 0; border-bottom: 1px solid var(--border); }
+section:last-child { border-bottom: 0; }
+
+h2 {
+  margin: 0 0 4px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+section label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  cursor: pointer;
+}
+
+section label.row { justify-content: space-between; }
+
+.keys {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  gap: 4px 6px;
+  align-items: center;
+  margin: 6px 0;
+}
+.keys .col { color: var(--muted); font-size: 11px; }
+
+select {
+  width: 100%;
+  min-width: 0;
+  padding: 2px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.hint { margin: 6px 0 0; color: var(--muted); font-size: 11px; }
+
+input[type='checkbox'] { accent-color: var(--accent); margin: 0; }
+
+input[type='number'] {
+  width: 48px;
+  padding: 2px 4px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.switch { position: relative; width: 36px; height: 20px; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch span {
+  position: absolute;
+  inset: 0;
+  background: #44444c;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.switch span::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  background: #fff;
+  border-radius: 50%;
+  transition: transform 0.2s;
+}
+.switch input:checked + span { background: var(--accent); }
+.switch input:checked + span::before { transform: translateX(16px); }
+
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+footer button {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 4px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+footer button:hover { color: var(--text); }

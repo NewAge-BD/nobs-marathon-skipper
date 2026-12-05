@@ -1,0 +1,70 @@
+{
+  "manifest_version": 3,
+  "name": "NoBS Marathon Skipper",
+  "version": "2.3.11",
+  "description": "Überspringt Intros, Rückblicke und Abspann automatisch auf Netflix, Prime Video, Disney+ und Crunchyroll.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "storage",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://static.crunchyroll.com/*",
+    "https://www.netflix.com/*",
+    "https://www.primevideo.com/*",
+    "https://www.amazon.de/*",
+    "https://www.amazon.com/*",
+    "https://www.amazon.co.uk/*",
+    "https://www.amazon.at/*",
+    "https://www.amazon.fr/*",
+    "https://www.amazon.it/*",
+    "https://www.amazon.es/*",
+    "https://www.amazon.co.jp/*",
+    "https://www.disneyplus.com/*",
+    "https://apps.disneyplus.com/*",
+    "https://www.crunchyroll.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "commands": {
+    "toggle-enabled": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "NoBS Marathon Skipper ein-/ausschalten"
+    },
+    "next-episode": {
+      "suggested_key": {
+        "default": "Alt+Shift+N"
+      },
+      "description": "Zur nächsten Folge springen"
+    },
+    "undo-skip": {
+      "suggested_key": {
+        "default": "Alt+Shift+Z"
+      },
+      "description": "Letzten Skip rückgängig machen"
+    },
+    "media-prev": {
+      "description": "Taste „Zurück“ (Belegung im Popup)"
+    },
+    "media-play": {
+      "description": "Taste „Play/Pause“ (Belegung im Popup)"
+    },
+    "media-next": {
+      "description": "Taste „Vor“ (Belegung im Popup)"
+    }
+  }
+}
